@@ -9,7 +9,6 @@ import {
 } from '../../store/api';
 import usePermission from '../../hooks/usePermission';
 import { useToast } from '../../contexts/ToastContext';
-import SectionCard from '../../components/SectionCard';
 import PageTable from '../../components/PageTable';
 import MasterRowActions from '../../components/MasterRowActions';
 import InputField from '../../components/InputField';
@@ -35,8 +34,8 @@ const formatDate = (value) => {
 const Festivals = () => {
   const toast = useToast();
   const { canCreate, canEdit, canDelete, isReadOnly } = usePermission('/festivals');
-  const { data, isLoading, isFetching, isError, refetch } = useGetHolidaysQuery({ all: true });
-  const { data: plantsData, isLoading: plantsLoading } = useGetPlantsQuery();
+  const { data, isLoading, isFetching, isError, refetch } = useGetHolidaysQuery({ all: true, per_page: 100 });
+  const { data: plantsData, isLoading: plantsLoading } = useGetPlantsQuery({ per_page: 100 });
   const [createHoliday, { isLoading: creating }] = useCreateHolidayMutation();
   const [updateHoliday, { isLoading: updating }] = useUpdateHolidayMutation();
   const [deleteHoliday] = useDeleteHolidayMutation();

@@ -5,7 +5,6 @@ export const validateEmployeeForm = (form) => {
   if (!String(form.name ?? '').trim()) errors.name = 'Full name is required.';
   if (!String(form.joining_date ?? '').trim()) errors.joining_date = 'Joining date is required.';
   if (!String(form.plant_id ?? '').trim()) errors.plant_id = 'Plant is required.';
-  if (!String(form.department_id ?? '').trim()) errors.department_id = 'Department is required.';
   if (!String(form.designation_id ?? '').trim()) errors.designation_id = 'Designation is required.';
   if (!String(form.shift_id ?? '').trim()) errors.shift_id = 'Shift is required.';
 

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Download, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
-export const APP_DOWNLOAD_URL = "https://drive.google.com/file/d/1ZC5eaa7iZkDsmJdCkjxkk9shq3h-M1Xk/view?usp=drive_link";
+export const APP_DOWNLOAD_URL = "https://millman.co.in/lcm/rudraHRM.apk";
 
 export const AppDownloadModal = ({ isOpen, onClose, downloadUrl = APP_DOWNLOAD_URL, id }) => {
   if (!isOpen) return null;

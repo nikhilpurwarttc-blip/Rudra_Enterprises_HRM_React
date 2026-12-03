@@ -512,7 +512,10 @@ export const api = createApi({
       invalidatesTags: ['Department', 'Employee'],
     }),
     getHolidays: builder.query({
-      query: (plantId) => plantId ? `/holidays?plant_id=${plantId}` : '/holidays',
+      query: (arg) => buildSearchQuery(
+        '/holidays',
+        typeof arg === 'number' || typeof arg === 'string' ? { plant_id: arg } : arg,
+      ),
       providesTags: ['Holiday'],
     }),
     createHoliday: builder.mutation({
