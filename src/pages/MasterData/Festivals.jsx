@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CalendarDays, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   useCreateHolidayMutation,
   useDeleteHolidayMutation,
@@ -11,6 +11,7 @@ import usePermission from '../../hooks/usePermission';
 import { useToast } from '../../contexts/ToastContext';
 import SectionCard from '../../components/SectionCard';
 import PageTable from '../../components/PageTable';
+import MasterRowActions from '../../components/MasterRowActions';
 import InputField from '../../components/InputField';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -34,7 +35,7 @@ const formatDate = (value) => {
 const Festivals = () => {
   const toast = useToast();
   const { canCreate, canEdit, canDelete, isReadOnly } = usePermission('/festivals');
-  const { data, isLoading, isFetching, isError, refetch } = useGetHolidaysQuery();
+  const { data, isLoading, isFetching, isError, refetch } = useGetHolidaysQuery({ all: true });
   const { data: plantsData, isLoading: plantsLoading } = useGetPlantsQuery();
   const [createHoliday, { isLoading: creating }] = useCreateHolidayMutation();
   const [updateHoliday, { isLoading: updating }] = useUpdateHolidayMutation();
@@ -119,7 +120,22 @@ const Festivals = () => {
         />
       ),
     },
-    { key: 'actions', label: 'Actions', sortable: false, render: (holiday) => <div className="flex items-center gap-3">{canEdit && !isReadOnly && <button type="button" aria-label="Edit holiday" onClick={() => setEditor({ open: true, festival: holiday })} className="text-(--color-accent)"><Pencil size={16} /></button>}{canDelete && !isReadOnly && <button type="button" aria-label="Delete holiday" onClick={() => setDeleteTarget(holiday)} className="text-red-500"><Trash2 size={16} /></button>}</div> },
+    {
+      key: 'actions',
+      label: 'Actions',
+      sortable: false,
+      render: (holiday) => (
+        <MasterRowActions
+          itemLabel={`holiday ${holiday.name}`}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          isReadOnly={isReadOnly}
+          canDeleteRow={holiday.can_delete}
+          onEdit={() => setEditor({ open: true, festival: holiday })}
+          onDelete={() => setDeleteTarget(holiday)}
+        />
+      ),
+    },
   ], [canDelete, canEdit, handleStatusChange, isReadOnly, plantMap, togglingId]);
 
   return (

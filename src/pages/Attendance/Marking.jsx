@@ -115,7 +115,7 @@ const Marking = () => {
   const [createPlantShutdown, { isLoading: submittingShutdown }] = useCreatePlantShutdownMutation();
 
   const filtersQuery = useGetAttendanceFiltersQuery();
-  const shiftsQuery = useGetShiftsQuery({ all: true, per_page: 100 });
+  const shiftsQuery = useGetShiftsQuery({ per_page: 100 });
   const lookupData = filtersQuery.data ?? {};
   const plants = unwrap(lookupData.plants);
   const departments = unwrap(lookupData.departments);

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Coins, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Coins, Plus, RefreshCw, Search } from 'lucide-react';
 
 import {
   useCreateChargeMutation,
@@ -12,6 +12,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 import SectionCard from '../../components/SectionCard';
 import PageTable from '../../components/PageTable';
+import MasterRowActions from '../../components/MasterRowActions';
 import InputField from '../../components/InputField';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -217,31 +218,18 @@ const Charges = () => {
         label: 'Actions',
         sortable: false,
         render: (charge) => (
-          <div className="flex items-center gap-3">
-            {canEdit && !isReadOnly && (
-              <button
-                type="button"
-                aria-label="Edit charge"
-                onClick={() => {
-                  setErrors({});
-                  setEditor({ open: true, charge });
-                }}
-                className="text-(--color-accent)"
-              >
-                <Pencil size={16} />
-              </button>
-            )}
-            {canDelete && !isReadOnly && (
-              <button
-                type="button"
-                aria-label="Delete charge"
-                onClick={() => setDeleteTarget(charge)}
-                className="text-red-500"
-              >
-                <Trash2 size={16} />
-              </button>
-            )}
-          </div>
+          <MasterRowActions
+            itemLabel={`charge ${charge.name ?? charge.deduction}`}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            isReadOnly={isReadOnly}
+            canDeleteRow={charge.can_delete}
+            onEdit={() => {
+              setErrors({});
+              setEditor({ open: true, charge });
+            }}
+            onDelete={() => setDeleteTarget(charge)}
+          />
         ),
       },
     ],

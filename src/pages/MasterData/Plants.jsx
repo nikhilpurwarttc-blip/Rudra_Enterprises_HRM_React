@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { Building2, CalendarDays, Check, ChevronLeft, ChevronRight, Hammer, LoaderCircle, Pencil, Plus, Power, RefreshCw, Search, Trash2, XCircle } from 'lucide-react';
+import { Building2, CalendarDays, Check, ChevronLeft, ChevronRight, Hammer, LoaderCircle, Plus, Power, RefreshCw, Search, XCircle } from 'lucide-react';
 import {
   useApprovePlantShutdownMutation,
   useCreateMaintenanceRecordMutation,
@@ -19,6 +19,7 @@ import {
 import usePermission from '../../hooks/usePermission';
 import { useToast } from '../../contexts/ToastContext';
 import InputField from '../../components/InputField';
+import MasterRowActions from '../../components/MasterRowActions';
 import Switch from '../../components/Switch';
 import Badge from '../../components/Badge';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -511,9 +512,16 @@ const Plants = () => {
                           <span className="mt-0.5 block truncate text-xs text-(--color-text-muted)">{plant.plant_code}</span>
                         </span>
                       </button>
-                      {(canEdit && !isReadOnly) && <button type="button" aria-label={`Edit ${plant.name}`} onClick={() => setEditor({ open: true, plant })} className="rounded px-2 text-(--color-accent) hover:scale-110"><Pencil size={15} /></button>}
-                      {(canDelete && !isReadOnly) && <button type="button" aria-label={`Delete ${plant.name}`} onClick={() => setDeleteTarget(plant)} className="mr-1 rounded px-2 text-red-500 hover:scale-110"><Trash2 size={15} /></button>}
-                      {(canDelete && !isReadOnly) && <Switch
+                      <MasterRowActions
+                        itemLabel={`plant ${plant.name}`}
+                        canEdit={canEdit}
+                        canDelete={canDelete}
+                        isReadOnly={isReadOnly}
+                        canDeleteRow={plant.can_delete}
+                        onEdit={() => setEditor({ open: true, plant })}
+                        onDelete={() => setDeleteTarget(plant)}
+                      />
+                      {(canEdit && !isReadOnly) && <Switch
                         checked={Number(plant.status) === 1}
                         disabled={!canEdit || isReadOnly}
                         loading={togglingId === plant.id}

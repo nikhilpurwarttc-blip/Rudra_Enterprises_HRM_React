@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, Shield, Users, ChevronRight, ChevronDown, Save, Zap } from 'lucide-react';
+import { Plus, Shield, Users, ChevronRight, ChevronDown, Save, Zap } from 'lucide-react';
 import {
   useGetRolesQuery,
   useCreateRoleMutation,
@@ -15,6 +15,7 @@ import SearchableSelect from '../../components/SearchableSelect';
 import Button from '../../components/Button';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
+import MasterRowActions from '../../components/MasterRowActions';
 import { PERMISSION_GROUPS, ROUTE_PERMISSIONS } from '../../constants/routes';
 import usePermission from '../../hooks/usePermission';
 import { useRenderPerformance } from '../../utils/performance';
@@ -247,12 +248,15 @@ const RoleCard = ({ role, selected, onClick, onDelete, canDelete = false }) => {
           {role.status ? 'Active' : 'Off'}
         </span>
         {canDelete && !isProtectedRole && (
-          <button type="button"
-            onClick={(e) => { e.stopPropagation(); onDelete(); }}
-            className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-red-400 transition-opacity"
-            title="Delete">
-            <Trash2 size={12} />
-          </button>
+          <MasterRowActions
+            itemLabel={`role ${role.name}`}
+            canDelete
+            canDeleteRow={role.can_delete}
+            onDelete={(event) => {
+              event.stopPropagation();
+              onDelete();
+            }}
+          />
         )}
         <ChevronRight size={14} className={`text-[var(--color-text-muted)] transition-transform ${selected ? 'rotate-90 text-[var(--color-accent)]' : ''}`} />
       </div>
@@ -364,7 +368,7 @@ const RoleEditor = ({ role, plants, plantsLoading, plantsError, allPermissions, 
 const Roles = () => {
   const toast = useToast();
   const { canCreate, canEdit, canDelete, isReadOnly } = usePermission('/roles');
-  const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
+  const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery({ all: true });
   const { data: permsData, isLoading: permissionsLoading, isError: permissionsError } = useGetPermissionsQuery();
   const { data: plantsData, isLoading: plantsLoading, isError: plantsError } = useGetPlantsQuery();
   useRenderPerformance('getRoles', rolesData);

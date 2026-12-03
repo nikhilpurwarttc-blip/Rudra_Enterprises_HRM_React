@@ -5,7 +5,7 @@ import { useGetPlantsQuery } from '../store/api';
 import EmployeeAvatar from '../pages/Employee/components/EmployeeAvatar';
 
 const UserProfilePanel = ({ user, roleName, isOpen, onClose, onNavigate, onLogout }) => {
-  const { data: plantsData, isLoading: plantsLoading, isError: plantsError } = useGetPlantsQuery({ all: true, per_page: 100 });
+  const { data: plantsData, isLoading: plantsLoading, isError: plantsError } = useGetPlantsQuery({ per_page: 100 });
   const rolePlantIds = user?.role?.plant_ids ?? user?.role?.plants?.map((plant) => plant.id);
   const userPlantIds = user?.assigned_plants?.map((plant) => (typeof plant === 'object' ? plant.id : plant));
   const allowedPlantIds = rolePlantIds?.length ? rolePlantIds : userPlantIds ?? rolePlantIds ?? [];

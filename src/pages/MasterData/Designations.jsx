@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { BriefcaseBusiness, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BriefcaseBusiness, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   useCreateDesignationMutation,
   useDeleteDesignationMutation,
@@ -9,6 +9,7 @@ import {
 import usePermission from '../../hooks/usePermission';
 import { useToast } from '../../contexts/ToastContext';
 import PageTable from '../../components/PageTable';
+import MasterRowActions from '../../components/MasterRowActions';
 import InputField from '../../components/InputField';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -119,11 +120,15 @@ const Designations = () => {
       label: 'Actions',
       sortable: false,
       render: (designation) => (
-        <div className="flex items-center gap-3">
-          {canEdit && !isReadOnly && <button type="button" aria-label={`Edit ${designation.name}`} onClick={() => setEditor({ open: true, designation })} className="text-(--color-accent)"><Pencil size={16} /></button>}
-          {canDelete && !isReadOnly && <button type="button" aria-label={`Delete ${designation.name}`} onClick={() => setDeleteTarget(designation)} className="text-red-500"><Trash2 size={16} /></button>}
-          {!canEdit && !canDelete && <span className="text-xs text-(--color-text-muted)">—</span>}
-        </div>
+        <MasterRowActions
+          itemLabel={`designation ${designation.name}`}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          isReadOnly={isReadOnly}
+          canDeleteRow={designation.can_delete}
+          onEdit={() => setEditor({ open: true, designation })}
+          onDelete={() => setDeleteTarget(designation)}
+        />
       ),
     },
   ], [canDelete, canEdit, handleStatusChange, isReadOnly, togglingId]);

@@ -24,7 +24,7 @@ const STATUS_OPTIONS = [
 ];
 
 const AddEditPlant = ({ isOpen, plant, saving = false, onClose, onSubmit }) => {
-  const shiftsQuery = useGetShiftsQuery({ all: true, per_page: 100 });
+  const shiftsQuery = useGetShiftsQuery({ per_page: 100 });
   const shifts = unwrap(shiftsQuery.data);
   const [form, setForm] = useState(() => {
     const maintenanceValue = plant?.maintenance_amount ?? 0;

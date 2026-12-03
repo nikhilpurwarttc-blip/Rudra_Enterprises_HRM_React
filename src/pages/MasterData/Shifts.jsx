@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Clock3, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Clock3, Plus, RefreshCw, Search } from 'lucide-react';
 
 import {
   useCreateShiftMutation,
@@ -11,6 +11,7 @@ import usePermission from '../../hooks/usePermission';
 import { useToast } from '../../contexts/ToastContext';
 import SectionCard from '../../components/SectionCard';
 import PageTable from '../../components/PageTable';
+import MasterRowActions from '../../components/MasterRowActions';
 import InputField from '../../components/InputField';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -164,31 +165,18 @@ const Shifts = () => {
         label: 'Actions',
         sortable: false,
         render: (shift) => (
-          <div className="flex items-center gap-3">
-            {canEdit && !isReadOnly && (
-              <button
-                type="button"
-                aria-label="Edit shift"
-                onClick={() => {
-                  setErrors({});
-                  setEditor({ open: true, shift });
-                }}
-                className="text-(--color-accent)"
-              >
-                <Pencil size={16} />
-              </button>
-            )}
-            {canDelete && !isReadOnly && (
-              <button
-                type="button"
-                aria-label="Delete shift"
-                onClick={() => setDeleteTarget(shift)}
-                className="text-red-500"
-              >
-                <Trash2 size={16} />
-              </button>
-            )}
-          </div>
+          <MasterRowActions
+            itemLabel={`shift ${shift.name}`}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            isReadOnly={isReadOnly}
+            canDeleteRow={shift.can_delete}
+            onEdit={() => {
+              setErrors({});
+              setEditor({ open: true, shift });
+            }}
+            onDelete={() => setDeleteTarget(shift)}
+          />
         ),
       },
     ],
