@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -192,7 +192,7 @@ const AsyncSearchableSelect = ({
     });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
     updatePosition();
 
@@ -207,10 +207,12 @@ const AsyncSearchableSelect = ({
     const handleScroll = () => updatePosition();
     document.addEventListener('mousedown', handlePointerDown);
     window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleScroll);
 
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleScroll);
     };
   }, [isOpen]);
 

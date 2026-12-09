@@ -125,15 +125,23 @@ const PageTable = ({
     const boundary = findScrollBoundary();
     const updateAvailableHeight = () => {
       const containerTop = scrollContainer.getBoundingClientRect().top;
-      const boundaryTop = boundary === document.documentElement
-        ? 0
-        : boundary.getBoundingClientRect().top;
-      const boundaryBottom = boundary === document.documentElement
-        ? window.innerHeight
-        : boundary.getBoundingClientRect().bottom;
-      const visibleTop = Math.max(containerTop, boundaryTop);
-      const footerSpace = (tableFooterRef.current?.getBoundingClientRect().height ?? 0) + 12;
-      const nextHeight = Math.max(0, Math.floor(boundaryBottom - visibleTop - footerSpace));
+      let trailingPadding = 0;
+      let ancestor = scrollContainer.parentElement;
+      while (ancestor && ancestor !== boundary) {
+        const styles = window.getComputedStyle(ancestor);
+        trailingPadding += (Number.parseFloat(styles.paddingBottom) || 0)
+          + (Number.parseFloat(styles.borderBottomWidth) || 0);
+        ancestor = ancestor.parentElement;
+      }
+
+      const footerSpace = (tableFooterRef.current?.getBoundingClientRect().height ?? 0) + 12 + trailingPadding;
+      const nextHeight = boundary === document.documentElement
+        ? Math.max(0, Math.floor(window.innerHeight - Math.max(containerTop, 0) - footerSpace))
+        : Math.max(0, Math.floor(
+          boundary.clientHeight
+          - (containerTop - boundary.getBoundingClientRect().top - boundary.clientTop + boundary.scrollTop)
+          - footerSpace,
+        ));
       setAvailableHeight((currentHeight) => (
         currentHeight === nextHeight ? currentHeight : nextHeight
       ));

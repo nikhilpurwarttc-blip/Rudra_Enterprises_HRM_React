@@ -97,12 +97,14 @@ const UserForm = memo(({ form, setForm, roles, errors }) => {
         debounceMs={250}
         error={errors.employee_id}
       />
-      <InputField label="Full Name" value={form.name} onChange={set('name')} required error={errors.name} />
-      <InputField label="Username" value={form.username} onChange={set('username')} required error={errors.username} />
-      <InputField label="Email" type="email" value={form.email} onChange={set('email')} error={errors.email} />
+      <InputField label="Full Name" name="new-user-name" autoComplete="off" value={form.name} onChange={set('name')} required error={errors.name} />
+      <InputField label="Username" name="new-user-username" autoComplete="off" value={form.username} onChange={set('username')} required error={errors.username} />
+      <InputField label="Email" name="new-user-email" autoComplete="off" type="email" value={form.email} onChange={set('email')} error={errors.email} />
       <InputField
         label={form.id ? 'New Password (leave blank to keep)' : 'Password'}
         type="password"
+        name="new-user-password"
+        autoComplete="new-password"
         value={form.password}
         onChange={set('password')}
         required={!form.id}
@@ -487,7 +489,7 @@ const Users = () => {
       > */}
       <div className="flex justify-between mb-4">
         <div className="flex flex-wrap gap-2">
-          <InputField value={search} className="min-h-10" onChange={handleSearchChange} placeholder="Search name, username, or email" leftIcon={<Search size={16} />} />
+          <InputField type="search" name="user-directory-search" autoComplete="off" value={search} className="min-h-10" onChange={handleSearchChange} placeholder="Search name, username, or email" leftIcon={<Search size={16} />} />
           <SearchableSelect options={roleOptions} value={filterRole} onChange={setFilterRole} placeholder="Filter by role" className="min-w-48" />
           {isUserLoading && <span className="flex items-center gap-1.5 px-2 text-xs text-(--color-text-muted)" role="status"><LoaderCircle size={14} className="animate-spin" />{loadedUsers.length ? `Loading users (${loadedUsers.length}${totalUsers ? ` of ${totalUsers}` : ''})` : 'Loading users...'}</span>}
         </div>
