@@ -504,7 +504,7 @@ const Plants = () => {
                 : filteredPlants.map((plant) => {
                   const isSelected = String(selectedPlantId) === String(plant.id);
                   return (
-                    <div key={plant.id} className={`mb-1 flex items-center  rounded-lg border transition ${isSelected ? 'border-(--color-accent) bg-(--color-accent-soft)' : 'border-transparent hover:border-(--color-border) hover:bg-(--color-accent-soft)'}`}>
+                    <div key={plant.id} className={`mb-1 flex items-center gap-3 rounded-lg border transition ${isSelected ? 'border-(--color-accent) bg-(--color-accent-soft)' : 'border-transparent hover:border-(--color-border) hover:bg-(--color-accent-soft)'}`}>
                       <button type="button" onClick={() => { setSelectedPlantId(String(plant.id)); setSelectedCalendarDates([]); setCalendarContextMenu(null); }} aria-pressed={isSelected} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--color-accent) text-white"><Building2 size={17} /></span>
                         <span className="min-w-0 flex-1">
@@ -527,7 +527,7 @@ const Plants = () => {
                         loading={togglingId === plant.id}
                         onClick={() => handleStatusChange(plant)}
                         ariaLabel={Number(plant.status) === 1 ? 'Active' : 'Inactive'}
-                        className="mr-2"
+                        className="ml-2"
                       />
                       }
                     </div>

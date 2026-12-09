@@ -11,10 +11,8 @@ import {
 } from '../../store/api';
 import { useToast } from '../../contexts/ToastContext';
 import usePermission from '../../hooks/usePermission';
-import { useLocation } from 'react-router-dom';
-import { getRouteConfig } from '../../constants/routes';
-import SectionCard from '../../components/SectionCard';
 import PageTable from '../../components/PageTable';
+import Pagination from '../../components/Pagination';
 import InputField from '../../components/InputField';
 import AsyncSearchableSelect from '../../components/AsyncSearchableSelect';
 import SearchableSelect from '../../components/SearchableSelect';
@@ -143,10 +141,8 @@ const UserForm = memo(({ form, setForm, roles, errors }) => {
 });
 
 const Users = () => {
-  const location = useLocation();
   const toast = useToast();
   const { canCreate, canEdit, canDelete, isSuperAdmin, isReadOnly } = usePermission('/users');
-  const pageTitle = getRouteConfig(location.pathname)?.name ?? 'Users';
   const [fetchUsers, { isLoading, isFetching }] = useLazyGetUsersQuery({ refetchOnFocus: false });
   const { data: rolesData } = useGetRolesQuery({ per_page: 100 });
   const [createUser, { isLoading: creating }] = useCreateUserMutation();
@@ -156,7 +152,7 @@ const Users = () => {
   const [loadedUsers, setLoadedUsers] = useState([]);
   const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -188,25 +184,28 @@ const Users = () => {
     });
   }, [users, filterRole]);
 
-  const loadUserPage = useCallback(async (page, query, replace = false, version = requestVersion.current) => {
+  const loadUserPage = useCallback(async (page, query, version = requestVersion.current) => {
     if (loadingUsers.current) return;
 
     loadingUsers.current = true;
     try {
-      const response = await fetchUsers({ page, per_page: 15, search: query }).unwrap();
+      let response = await fetchUsers({ page, per_page: 15, search: query }).unwrap();
       if (version !== requestVersion.current) return;
 
-      const pageUsers = response?.data ?? response ?? [];
-      setLoadedUsers((current) => {
-        if (replace) return pageUsers;
+      let responsePage = Number(response?.meta?.current_page ?? page);
+      let responseLastPage = Number(response?.meta?.last_page ?? page);
+      if (page > responseLastPage && responseLastPage >= 1) {
+        response = await fetchUsers({ page: responseLastPage, per_page: 15, search: query }).unwrap();
+        if (version !== requestVersion.current) return;
+        responsePage = Number(response?.meta?.current_page ?? responseLastPage);
+        responseLastPage = Number(response?.meta?.last_page ?? responseLastPage);
+      }
 
-        const merged = new Map(current.map((user) => [user.id, user]));
-        pageUsers.forEach((user) => merged.set(user.id, user));
-        return [...merged.values()];
-      });
+      const pageUsers = response?.data ?? response ?? [];
+      setLoadedUsers(pageUsers);
       setTotalUsers(Number(response?.meta?.total ?? pageUsers.length));
-      setCurrentPage(Number(response?.meta?.current_page ?? page));
-      setLastPage(Number(response?.meta?.last_page ?? page));
+      setCurrentPage(responsePage);
+      setLastPage(responseLastPage);
       setHasLoadError(false);
     } catch {
       if (version === requestVersion.current) setHasLoadError(true);
@@ -217,47 +216,23 @@ const Users = () => {
 
   const refreshUsers = useCallback(async ({ silent = true } = {}) => {
     const version = ++requestVersion.current;
-    const pagesToRefresh = Math.max(1, Math.min(currentPage, lastPage));
     loadingUsers.current = false;
     setHasLoadError(false);
     if (silent) {
       setBackgroundRefreshing(true);
-      try {
-        const refreshedUsers = [];
-        let refreshedTotal = totalUsers;
-        let refreshedLastPage = lastPage;
-        const pagesToLoad = Math.min(pagesToRefresh, refreshedLastPage);
-
-        for (let page = 1; page <= pagesToLoad; page += 1) {
-          const response = await fetchUsers({ page, per_page: 15, search: debouncedSearch }).unwrap();
-          if (version !== requestVersion.current) return;
-          const pageUsers = response?.data ?? response ?? [];
-          refreshedUsers.push(...pageUsers);
-          refreshedTotal = Number(response?.meta?.total ?? refreshedTotal);
-          refreshedLastPage = Number(response?.meta?.last_page ?? refreshedLastPage);
-        }
-
-        if (version !== requestVersion.current) return;
-        setLoadedUsers(refreshedUsers);
-        setTotalUsers(refreshedTotal);
-        setLastPage(refreshedLastPage);
-        setCurrentPage(Math.min(pagesToLoad, refreshedLastPage));
-      } catch {
-        if (version === requestVersion.current) setHasLoadError(true);
-      } finally {
-        if (version === requestVersion.current) setBackgroundRefreshing(false);
-      }
-      return;
+    } else {
+      setBackgroundRefreshing(false);
     }
-
-    for (let page = 1; page <= pagesToRefresh; page += 1) {
-      await loadUserPage(page, debouncedSearch, page === 1, version);
+    try {
+      await loadUserPage(currentPage, debouncedSearch, version);
+    } finally {
+      if (version === requestVersion.current) setBackgroundRefreshing(false);
     }
-  }, [currentPage, debouncedSearch, fetchUsers, lastPage, loadUserPage, totalUsers]);
+  }, [currentPage, debouncedSearch, loadUserPage]);
   useRefreshOnFocus(refreshUsers);
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => loadUserPage(1, '', true), 0);
+    const initialLoad = window.setTimeout(() => loadUserPage(1, ''), 0);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearTimeout(searchTimeout.current);
@@ -274,27 +249,23 @@ const Users = () => {
     setSearch(value);
     setLoadedUsers([]);
     setTotalUsers(0);
-    setCurrentPage(0);
+    setCurrentPage(1);
     setLastPage(1);
     setHasLoadError(false);
     setBackgroundRefreshing(false);
     window.clearTimeout(searchTimeout.current);
     searchTimeout.current = window.setTimeout(() => {
       setDebouncedSearch(query);
-      loadUserPage(1, query, true, version);
+      loadUserPage(1, query, version);
     }, 250);
   };
 
-  const handleUserTableScroll = (event) => {
-    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-    if (
-      debouncedSearch === search.trim()
-      && currentPage < lastPage
-      && !loadingUsers.current
-      && scrollHeight - scrollTop - clientHeight < 120
-    ) {
-      loadUserPage(currentPage + 1, debouncedSearch);
-    }
+  const handlePageChange = (page) => {
+    if (page === currentPage || page < 1 || page > lastPage || loadingUsers.current) return;
+    const version = ++requestVersion.current;
+    setHasLoadError(false);
+    setBackgroundRefreshing(false);
+    loadUserPage(page, debouncedSearch, version);
   };
 
   const isSearchPending = debouncedSearch !== search.trim();
@@ -546,9 +517,9 @@ const Users = () => {
           label="users"
           isLoading={filteredUsers.length === 0 && isUserLoading}
           emptyText={hasLoadError ? 'Unable to load users' : 'No users found'}
-          onScroll={handleUserTableScroll}
+          pagination={<Pagination page={currentPage} lastPage={lastPage} onPageChange={handlePageChange} />}
         />
-        {hasLoadError && filteredUsers.length > 0 && <p className="text-sm text-red-500" role="status">Unable to load the next page of users.</p>}
+        {hasLoadError && filteredUsers.length > 0 && <p className="text-sm text-red-500" role="status">Unable to load users.</p>}
       {/* </SectionCard> */}
 
       <RightModal isOpen={modal.open} onClose={closeModal} onSubmit={handleSave} title={modal.form.id ? `Edit — ${modal.form.name}` : 'Add User'} saving={creating || updating}>

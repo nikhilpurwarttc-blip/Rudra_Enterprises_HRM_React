@@ -102,7 +102,7 @@ const MENU = [
   {
     type: "sub",
     icon: Cog,
-    label: "Settings & Master Data",
+    label: "Settings",
     menuKey: "master-data",
     paths: ["/departments", "/designations", "/shifts", "/festivals", "/charges"],
     submenu: [

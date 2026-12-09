@@ -38,7 +38,7 @@ const MasterRowActions = ({
           title={deleteUnavailable ? `${label} is in use and cannot be deleted.` : `Delete ${label}`}
           disabled={deleteUnavailable}
           onClick={onDelete}
-          className="mr-2 text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+          className="text-red-500 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Trash2 size={16} aria-hidden="true" />
         </button>

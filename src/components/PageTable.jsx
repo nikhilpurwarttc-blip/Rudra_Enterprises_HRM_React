@@ -22,7 +22,7 @@ const Th = ({ children, className = '', sortable, active, dir, onClick }) => (
   <th
     scope="col"
     aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
-    className={cn('bg-(--color-accent-soft) px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-(--color-text)', className)}
+    className={cn('bg-(--color-bg-elevated) px-4 py-2 text-left text-sm font-bold uppercase tracking-wider text-(--color-text) md:sticky md:top-0 md:z-20 md:shadow-[inset_0_-1px_0_0_var(--color-border-strong)]', className)}
   >
     {sortable ? (
       <button
@@ -30,7 +30,7 @@ const Th = ({ children, className = '', sortable, active, dir, onClick }) => (
         onClick={onClick}
         className="group flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent)"
       >
-        <span className="min-w-0 truncate">{children}</span>
+        <span className="uppercase min-w-0 truncate">{children}</span>
         <span aria-hidden="true" className={`shrink-0 transition-colors print:hidden ${active ? 'text-(--color-accent)' : 'text-(--color-text-muted) group-hover:text-(--color-text)'}`}>
           {active
             ? dir === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />
@@ -189,7 +189,7 @@ const PageTable = ({
           style={availableHeight == null ? undefined : { maxHeight: `${availableHeight}px` }}
         >
           <table className="w-full min-w-0 border-collapse md:min-w-[var(--page-table-min-width)]" style={{ '--page-table-min-width': tableMinWidth }}>
-            <thead className="hidden border-b-2 border-(--color-border-strong) bg-(--color-accent-soft) print:table-header-group md:sticky md:top-0 md:z-10 md:table-header-group md:shadow-[inset_0_-1px_0_0_var(--color-border-strong)]">
+            <thead className="hidden border-b-2 border-(--color-border-strong) print:table-header-group md:table-header-group">
               <tr className="divide-x-2 divide-(--color-border-strong) md:divide-x md:divide-(--color-border-strong)">
                 {columns.map((column) => (
                   <Th
