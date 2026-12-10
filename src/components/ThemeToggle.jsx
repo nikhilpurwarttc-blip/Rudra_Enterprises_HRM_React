@@ -1,4 +1,4 @@
-import { Moon, Sun, Star } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
 const ThemeToggle = () => {
@@ -211,7 +211,7 @@ const ThemeToggle = () => {
      <button
                         onClick={toggleTheme}
                         className="relative inline-flex p-2 rounded-md transition-colors group"
-                        aria-label="Toggle theme"
+                        aria-label={`Switch to ${nextTheme} mode`}
                       >
                         {theme === "dark" ? (
                           <>

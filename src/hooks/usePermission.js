@@ -1,15 +1,16 @@
 import { useSelector } from 'react-redux';
-import { selectPermissions, selectRole, selectIsReadOnly } from '../store/authSlice';
+import { selectPermissions, selectRole, selectUser, selectIsReadOnly } from '../store/authSlice';
 import { ROUTES, getRouteConfig } from '../constants/routes';
 
 export default function usePermission(routePath) {
   const permissions = useSelector(selectPermissions); // { module: [actions] } | null
   const role        = useSelector(selectRole);
+  const user        = useSelector(selectUser);
   const isReadOnly  = useSelector(selectIsReadOnly);
 
   const roleName       = (typeof role === 'string' ? role : role?.name ?? '').toLowerCase().trim();
   const cleanRole      = roleName.replace(/[\s_-]+/g, '');
-  const isSuperAdmin   = cleanRole === 'superadmin';
+  const isSuperAdmin   = Boolean(user?.has_unrestricted_plant_access);
   const isAdmin        = ['admin', 'superadmin', 'administrator'].includes(cleanRole);
   const hasPermissions = permissions != null && typeof permissions === 'object' && Object.keys(permissions).length > 0;
 

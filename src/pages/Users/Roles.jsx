@@ -8,11 +8,9 @@ import {
   useDeleteRoleMutation,
   useGetPermissionsQuery,
   useSeedPermissionsMutation,
-  useGetPlantsQuery,
 } from '../../store/api';
 import { useToast } from '../../contexts/ToastContext';
 import InputField from '../../components/InputField';
-import SearchableSelect from '../../components/SearchableSelect';
 import Button from '../../components/Button';
 import Switch from '../../components/Switch';
 import ConfirmDelete from '../../components/ConfirmDelete';
@@ -138,19 +136,19 @@ const PermissionMatrix = ({ permissions, onChange, allPermissions, readOnly = fa
               {!readOnly ? (
                 <button type="button" onClick={() => onChange(toggleGroup(permissions, routesWithActions))}
                   className={`text-xs px-2 py-0.5 rounded border transition-colors ${allFull
-                      ? 'border-[var(--color-accent)] text-[var(--color-accent)] bg-[var(--color-accent-soft)]'
-                      : anySet
-                        ? 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
-                        : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                    ? 'border-[var(--color-accent)] text-[var(--color-accent)] bg-[var(--color-accent-soft)]'
+                    : anySet
+                      ? 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
+                      : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
                     }`}>
                   {allFull ? 'All on' : anySet ? 'Partial' : 'All off'}
                 </button>
               ) : (
                 <span className={`text-xs px-2 py-0.5 rounded border ${allFull
-                    ? 'border-[var(--color-accent)] text-[var(--color-accent)] bg-[var(--color-accent-soft)]'
-                    : anySet
-                      ? 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
-                      : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
+                  ? 'border-[var(--color-accent)] text-[var(--color-accent)] bg-[var(--color-accent-soft)]'
+                  : anySet
+                    ? 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20'
+                    : 'border-[var(--color-border)] text-[var(--color-text-muted)]'
                   }`}>
                   {allFull ? 'Full Access' : anySet ? 'Partial' : 'No Access'}
                 </span>
@@ -222,16 +220,16 @@ const RoleCard = ({ role, selected, onClick, onDelete, canDelete = false }) => {
   return (
     <div onClick={onClick}
       className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-all border ${selected
-          ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]'
-          : 'border-transparent hover:border-[var(--color-border)] hover:bg-[var(--color-accent-soft)]/50'
+        ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]'
+        : 'border-transparent hover:border-[var(--color-border)] hover:bg-[var(--color-accent-soft)]/50'
         }`}>
       <div className="flex items-center gap-2.5 min-w-0">
         <div className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${selected ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-text-muted)]'
           }`}>
           <Shield size={14} />
           <span title={role.status ? 'Active' : 'Off'} className={`absolute bottom-0 right-0 size-2 text-[10px]  rounded-full font-medium ${role.status
-              ? ' bg-green-700 '
-              : ' bg-red-500 '
+            ? ' bg-green-700 '
+            : ' bg-red-500 '
             }`}>
             {/* {role.status ? 'Active' : 'Off'} */}
           </span>
@@ -264,19 +262,18 @@ const RoleCard = ({ role, selected, onClick, onDelete, canDelete = false }) => {
 
 // ── RoleEditor ────────────────────────────────────────────────────────────────
 
-const RoleEditor = ({ role, plants, plantsLoading, plantsError, allPermissions, permissionsLoading, onSave, onCancel, isSaving, isCreate, readOnly = false }) => {
+const RoleEditor = ({ role, allPermissions, permissionsLoading, onSave, onCancel, isSaving, isCreate, readOnly = false }) => {
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
   const [status, setStatus] = useState(role != null ? Boolean(role.status) : true);
   const [permissions, setPermissions] = useState(() => roleToMap(role));
-  const [plantIds, setPlantIds] = useState(() => (role?.plant_ids ?? []).map(Number));
   const [nameError, setNameError] = useState('');
 
   const handleSave = () => {
     if (readOnly) return;
     if (!name.trim()) { setNameError('Role name is required.'); return; }
     const permissionIds = mapToIds(permissions, allPermissions);
-    onSave({ name: name.trim(), description, status, permissions: permissionIds, plant_ids: plantIds });
+    onSave({ name: name.trim(), description, status, permissions: permissionIds });
   };
 
   // Count selected permissions
@@ -285,60 +282,51 @@ const RoleEditor = ({ role, plants, plantsLoading, plantsError, allPermissions, 
   return (
     <div className="flex flex-col h-full gap-4 overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 space-y-3 p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-elevated)]">
+      <div className="shrink-0 space-y-3 ">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+          {/* <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
             {isCreate ? 'New Role' : 'Edit Role'}
-          </p>
+          </p> */}
           {readOnly && (
             <span className="text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wide bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
               View Only
             </span>
           )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <InputField label="Role Name" value={name}
-            disabled={readOnly}
-            onChange={(e) => { setName(e.target.value); setNameError(''); }}
-            error={nameError} required />
-          <SearchableSelect
-            label="Plants this role can access"
-            options={plants.map((plant) => ({
-              value: plant.id,
-              label: `${plant.plant_code ? `${plant.plant_code} · ` : ''}${plant.name}`,
-              searchText: `${plant.plant_code ?? ''} ${plant.name ?? ''} ${plant.address ?? ''}`,
-            }))}
-            value={plantIds}
-            onChange={setPlantIds}
-            placeholder="Select one or more plants"
-            multiSelect
-            isLoading={plantsLoading}
-            disabled={readOnly || plantsError}
-          />
-          <InputField label="Description" value={description}
-            disabled={readOnly}
-            onChange={(e) => setDescription(e.target.value)} />
-        </div>
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <Switch checked={status} disabled={readOnly} onClick={() => !readOnly && setStatus(v => !v)} ariaLabel="Active" />
-            <span className="text-sm text-[var(--color-text-muted)]">{status ? 'Active' : 'Inactive'}</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="w-[70%] grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <InputField label="Role Name" value={name}
+              disabled={readOnly}
+              onChange={(e) => { setName(e.target.value); setNameError(''); }}
+              error={nameError} required />
+            <InputField label="Description" value={description}
+              disabled={readOnly}
+              onChange={(e) => setDescription(e.target.value)} />
+            <div className="flex items-center gap-2">
+              <Switch checked={status} disabled={readOnly} onClick={() => !readOnly && setStatus(v => !v)} ariaLabel="Active" />
+              <span className="text-sm text-[var(--color-text-muted)]">{status ? 'Active' : 'Inactive'}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-[var(--color-text-muted)]">
-              {selectedCount} permission{selectedCount !== 1 ? 's' : ''} selected
-            </span>
-            <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
-            {!readOnly && (
-              <Button type="button" onClick={handleSave} disabled={isSaving || permissionsLoading}>
-                {isSaving
-                  ? 'Saving…'
-                  : permissionsLoading
-                    ? 'Loading permissions…'
-                    : <span className="flex items-center gap-1.5"><Save size={13} />{isCreate ? 'Create Role' : 'Save Changes'}</span>
-                }
-              </Button>
-            )}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            
+            <div className="flex flex-col items-end gap-3">
+             <div className="flex items-center gap-2">
+              <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
+              {!readOnly && (
+                <Button type="button" onClick={handleSave} disabled={isSaving || permissionsLoading}>
+                  {isSaving
+                    ? 'Saving…'
+                    : permissionsLoading
+                      ? 'Loading permissions…'
+                      : <span className="flex items-center gap-1.5"><Save size={13} />{isCreate ? 'Create Role' : 'Save Changes'}</span>
+                  }
+                </Button>
+              )}
+              </div>
+               <span className="text-xs text-[var(--color-text-muted)]">
+                {selectedCount} permission{selectedCount !== 1 ? 's' : ''} selected
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -376,7 +364,6 @@ const Roles = () => {
   });
   const [fetchRolePage, { isFetching: loadingMoreRoles }] = useLazyGetRolesQuery();
   const { data: permsData, isLoading: permissionsLoading, isError: permissionsError } = useGetPermissionsQuery();
-  const { data: plantsData, isLoading: plantsLoading, isError: plantsError } = useGetPlantsQuery();
   useRenderPerformance('getRoles', rolesData);
   useRenderPerformance('getPermissions', permsData);
   const [createRole, { isLoading: creating }] = useCreateRoleMutation();
@@ -403,8 +390,6 @@ const Roles = () => {
   const rolePage = Number(latestLoadedRolePage?.meta?.current_page ?? rolesData?.meta?.current_page ?? 1);
   const lastRolePage = Number(latestLoadedRolePage?.meta?.last_page ?? rolesData?.meta?.last_page ?? 1);
   const allPermissions = unwrapCollection(permsData);
-  const plants = unwrapCollection(plantsData);
-
   const [selectedRole, setSelectedRole] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -457,16 +442,16 @@ const Roles = () => {
   const liveRole = roles.find(r => r.id === selectedRole?.id) ?? (!isCreating ? selectedRole : null);
   const showEditor = isCreating || liveRole != null;
 
-  const handleSave = async ({ name, description, status, permissions, plant_ids }) => {
+  const handleSave = async ({ name, description, status, permissions }) => {
     try {
       if (isCreating) {
-        const res = await createRole({ name, description, status, permissions, plant_ids }).unwrap();
+        const res = await createRole({ name, description, status, permissions }).unwrap();
         toast('Role created.', 'success');
         setLoadedRolePages({ search: debouncedRoleSearch, pages: [] });
         setSelectedRole(res?.data ?? res);
         setIsCreating(false);
       } else {
-        const res = await updateRole({ id: liveRole.id, name, description, status, permissions, plant_ids }).unwrap();
+        const res = await updateRole({ id: liveRole.id, name, description, status, permissions }).unwrap();
         toast('Role saved.', 'success');
         setLoadedRolePages({ search: debouncedRoleSearch, pages: [] });
         setSelectedRole(res?.data ?? res);
@@ -603,11 +588,8 @@ const Roles = () => {
           <RoleEditor
             key={isCreating ? 'new' : liveRole?.id}
             role={isCreating ? null : liveRole}
-            plants={plants}
             allPermissions={allPermissions}
-            permissionsLoading={permissionsLoading || plantsLoading || seeding}
-            plantsLoading={plantsLoading}
-            plantsError={plantsError}
+            permissionsLoading={permissionsLoading || seeding}
             onSave={handleSave}
             onCancel={() => { setIsCreating(false); setSelectedRole(null); }}
             isSaving={creating || updating}
@@ -636,8 +618,8 @@ const Roles = () => {
         isOpen={Boolean(deleteTarget)}
         title="Delete Role"
         message={`Delete "${deleteTarget?.name}"?${deleteTarget?.users_count > 0
-            ? ` ⚠️ ${deleteTarget.users_count} user(s) are assigned this role.`
-            : ' This cannot be undone.'
+          ? ` ⚠️ ${deleteTarget.users_count} user(s) are assigned this role.`
+          : ' This cannot be undone.'
           }`}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

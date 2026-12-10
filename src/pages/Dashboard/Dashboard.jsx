@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -26,7 +26,7 @@ import { Feedback } from '../../components/Feedback';
 import GlassCard from '../../components/GlassCard';
 import usePermission from '../../hooks/usePermission';
 import { selectUser } from '../../store/authSlice';
-import { useGetDashboardQuery, useGetPlantsQuery } from '../../store/api';
+import { useGetDashboardQuery, useGetPlantsQuery, useLazyGetPlantsQuery } from '../../store/api';
 import { useSelector } from 'react-redux';
 import {
   AttendanceDonutChart,
@@ -74,6 +74,11 @@ const currencyFormat = new Intl.NumberFormat('en-IN', {
 
 const formatNumber = (value) => numberFormat.format(Number(value) || 0);
 const formatCurrency = (value) => currencyFormat.format(Number(value) || 0);
+const unwrapPlantPage = (response) => (
+  Array.isArray(response?.data)
+    ? response.data
+    : Array.isArray(response) ? response : []
+);
 const getErrorMessage = (error) => (
   error?.data?.message
   ?? error?.error
@@ -291,20 +296,64 @@ const Dashboard = () => {
   const [endDate, setEndDate] = useState(today);
   const [plantIds, setPlantIds] = useState([]);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [inactivePlantCounts, setInactivePlantCounts] = useState(null);
   const canSelectPlants = canModule('plants', 'view');
 
   const {
     data: plantsResponse,
     isLoading: plantsLoading,
     error: plantsError,
-  } = useGetPlantsQuery({ per_page: 100 }, { skip: !canView || !canSelectPlants });
+  } = useGetPlantsQuery({ all: true, per_page: 100 }, { skip: !canView || !canSelectPlants });
+  const [fetchPlantsPage] = useLazyGetPlantsQuery();
+
+  const plants = useMemo(() => unwrapPlantPage(plantsResponse), [plantsResponse]);
+  const totalPlants = Number(plantsResponse?.meta?.total ?? plants.length) || 0;
+  const plantsPerPage = Number(plantsResponse?.meta?.per_page) || 100;
+  const lastPlantPage = Number(plantsResponse?.meta?.last_page)
+    || Math.max(1, Math.ceil(totalPlants / plantsPerPage));
+
+  useEffect(() => {
+    if (!plantsResponse || plantsLoading || plantsError || lastPlantPage <= 1) return undefined;
+
+    let cancelled = false;
+    Promise.resolve().then(async () => {
+      try {
+        let inactiveCount = plants.filter((plant) => Number(plant.status) === 0).length;
+        for (let page = 2; page <= lastPlantPage; page += 1) {
+          const response = await fetchPlantsPage({ all: true, per_page: 100, page }).unwrap();
+          inactiveCount += unwrapPlantPage(response)
+            .filter((plant) => Number(plant.status) === 0).length;
+        }
+
+        if (!cancelled) {
+          setInactivePlantCounts({
+            response: plantsResponse,
+            count: inactiveCount,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setInactivePlantCounts({ response: plantsResponse, error: true });
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPlantsPage, lastPlantPage, plants, plantsError, plantsLoading, plantsResponse]);
 
   const plantOptions = useMemo(() => {
-    const plants = Array.isArray(plantsResponse?.data)
-      ? plantsResponse.data
-      : Array.isArray(plantsResponse) ? plantsResponse : [];
-    return plants.map((plant) => ({ value: String(plant.id), label: plant.name }));
-  }, [plantsResponse]);
+    return plants
+      .filter((plant) => Number(plant.status) === 1)
+      .map((plant) => ({ value: String(plant.id), label: plant.name }));
+  }, [plants]);
+  const inactivePlantResult = inactivePlantCounts?.response === plantsResponse ? inactivePlantCounts : null;
+  const inactivePlantCount = lastPlantPage > 1
+    ? inactivePlantResult?.count
+    : plants.filter((plant) => Number(plant.status) === 0).length;
+  const plantMetricsLoading = plantsLoading || (lastPlantPage > 1 && !inactivePlantResult);
+  const plantMetricsError = Boolean(plantsError || inactivePlantResult?.error);
 
   const queryParams = useMemo(() => {
     const dateFilters = period === 'month'
@@ -444,12 +493,35 @@ const Dashboard = () => {
               </span>
             </div> */}
 
-            <h1 className="flex items-center gap-3 text-2xl font-black tracking-tight text-(--color-text) sm:text-3xl">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-(--color-accent)/25 via-(--color-accent)/15 to-(--color-accent)/5 text-(--color-accent) ring-1 ring-white/35 dark:ring-white/15 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1.5px_1px_rgba(255,255,255,0.5)]">
-                <Activity size={20} aria-hidden="true" />
-              </span>
-              Good Day, {getFirstName(user)}
-            </h1>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+              <h1 className="flex items-center gap-3 text-2xl font-black tracking-tight text-(--color-text) sm:text-3xl">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-(--color-accent)/25 via-(--color-accent)/15 to-(--color-accent)/5 text-(--color-accent) ring-1 ring-white/35 dark:ring-white/15 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1.5px_1px_rgba(255,255,255,0.5)]">
+                  <Activity size={20} aria-hidden="true" />
+                </span>
+                Good Day, {getFirstName(user)}
+              </h1>
+
+              {canSelectPlants && (
+                <dl
+                  aria-label="Plant totals"
+                  className="flex shrink-0 items-center gap-1.5"
+                  title={plantMetricsError ? 'Unable to load plant counts.' : undefined}
+                >
+                  <div className="inline-flex items-baseline gap-1.5 rounded-lg border border-white/15 dark:border-white/10 bg-white/10 dark:bg-white/[0.03] px-2 py-1">
+                    <dt className="text-[9px] font-bold uppercase tracking-wide text-(--color-text-muted)">Plants</dt>
+                    <dd className="text-xs font-black tabular-nums text-(--color-accent)">
+                      {plantsLoading ? '…' : plantsError ? '—' : formatNumber(totalPlants)}
+                    </dd>
+                  </div>
+                  <div className="inline-flex items-baseline gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-1">
+                    <dt className="text-[9px] font-bold uppercase tracking-wide text-(--color-text-muted)">Inactive</dt>
+                    <dd className="text-xs font-black tabular-nums text-amber-600 dark:text-amber-400">
+                      {plantMetricsLoading ? '…' : plantMetricsError ? '—' : formatNumber(inactivePlantCount)}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
 
             {dashboard?.filters?.label && (
               <div className="mt-3 flex items-center gap-2">

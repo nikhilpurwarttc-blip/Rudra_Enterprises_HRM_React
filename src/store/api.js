@@ -662,6 +662,7 @@ export const {
   useUpdateShiftMutation,
   useDeleteShiftMutation,
   useGetPlantsQuery,
+  useLazyGetPlantsQuery,
   useCreatePlantMutation,
   useUpdatePlantMutation,
   useDeletePlantMutation,

@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Eye,
   File as FileIcon,
-  FileImage,
   FileText,
   Upload,
   X,
@@ -77,7 +76,7 @@ const UploadField = ({
   const [internalError, setInternalError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
-  const [browserPreviewUrl, setBrowserPreviewUrl] = useState("");
+  const [browserPreview, setBrowserPreview] = useState(null);
 
   const files = useMemo(
     () => normalizeValue(value, multiple),
@@ -87,18 +86,18 @@ const UploadField = ({
   const currentFile = files[files.length - 1] || null;
   const fileType = getFileType(currentFile);
   const previewUrl = isBrowserFile(currentFile)
-    ? browserPreviewUrl
+    ? browserPreview?.file === currentFile ? browserPreview.url : ""
     : getFileUrl(currentFile);
 
   useEffect(() => {
     if (!isBrowserFile(currentFile)) {
-      setBrowserPreviewUrl("");
-      return undefined;
+      const frame = window.requestAnimationFrame(() => setBrowserPreview(null));
+      return () => window.cancelAnimationFrame(frame);
     }
 
     const url = URL.createObjectURL(currentFile);
     const frame = window.requestAnimationFrame(() =>
-      setBrowserPreviewUrl(url)
+      setBrowserPreview({ file: currentFile, url })
     );
 
     return () => {

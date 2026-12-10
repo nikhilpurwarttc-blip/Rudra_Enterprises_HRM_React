@@ -6,15 +6,14 @@ import EmployeeAvatar from '../pages/Employee/components/EmployeeAvatar';
 
 const UserProfilePanel = ({ user, roleName, isOpen, onClose, onNavigate, onLogout }) => {
   const { data: plantsData, isLoading: plantsLoading, isError: plantsError } = useGetPlantsQuery({ per_page: 100 });
-  const rolePlantIds = user?.role?.plant_ids ?? user?.role?.plants?.map((plant) => plant.id);
-  const userPlantIds = user?.assigned_plants?.map((plant) => (typeof plant === 'object' ? plant.id : plant));
-  const allowedPlantIds = rolePlantIds?.length ? rolePlantIds : userPlantIds ?? rolePlantIds ?? [];
+  const allowedPlantIds = user?.plant_ids ?? user?.assigned_plants?.map((plant) => (
+    typeof plant === 'object' ? plant.id : plant
+  )) ?? [];
   const plants = Array.isArray(plantsData) ? plantsData : plantsData?.data ?? [];
   const allowedPlantNames = allowedPlantIds.map((plantId) => {
     const plant = plants.find((item) => String(item.id) === String(plantId));
     const assignedPlant = user?.assigned_plants?.find((item) => String(typeof item === 'object' ? item.id : item) === String(plantId));
-    const rolePlant = user?.role?.plants?.find((item) => String(item.id) === String(plantId));
-    return plant?.name ?? assignedPlant?.name ?? rolePlant?.name ?? `Plant #${plantId}`;
+    return plant?.name ?? assignedPlant?.name ?? `Plant #${plantId}`;
   });
   const hasUnresolvedPlantNames = allowedPlantNames.some((name, index) => name === `Plant #${allowedPlantIds[index]}`);
 

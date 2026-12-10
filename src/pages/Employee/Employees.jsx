@@ -33,7 +33,7 @@ import { Feedback, LoadingState } from '../../components/Feedback';
 import EmployeeAvatar from './components/EmployeeAvatar';
 import { getApiErrorMessage } from '../../components/feedbackUtils';
 import { useRenderPerformance } from '../../utils/performance';
-import { selectRole } from '../../store/authSlice';
+import { selectUser } from '../../store/authSlice';
 import useRefreshOnFocus from '../../hooks/useRefreshOnFocus';
 
 const AddEditEmployee = lazy(() => import('./AddEditEmployee'));
@@ -94,7 +94,7 @@ const Employees = () => {
   const location = useLocation();
   const { id } = useParams();
   const { canCreate, canEdit, canDelete, isReadOnly } = usePermission('/employees');
-  const role = useSelector(selectRole);
+  const user = useSelector(selectUser);
   // Single Map-based store replaces dual loadedEmployees + cachedEmployees arrays
   const [employeeMap, setEmployeeMap] = useState(() => new Map());
   const [cachedIds, setCachedIds] = useState(() => new Set());
@@ -156,7 +156,7 @@ const Employees = () => {
   const designations = unwrap(designationsData);
   const shifts       = unwrap(shiftsData).length       ? unwrap(shiftsData)       : unwrap(attendanceFilters?.shifts);
   const charges      = unwrap(chargesData).length      ? unwrap(chargesData)      : unwrap(attendanceFilters?.charges);
-  const isSinglePlantRole = Array.isArray(role?.plant_ids) && role.plant_ids.length === 1;
+  const isSinglePlantAssignment = Array.isArray(user?.plant_ids) && user.plant_ids.length === 1;
   const searchQuery = search.trim();
 
   // Derive flat arrays from the single Map source of truth
@@ -823,7 +823,7 @@ const Employees = () => {
                   label: 'Plants',
                   type: 'multiselect',
                   permission: 'employees',
-                  visible: !isSinglePlantRole,
+                  visible: !isSinglePlantAssignment,
                   options: plants.map((plant) => ({ value: String(plant.id), label: plant.name })),
                   placeholder: 'All accessible plants',
                   isLoading: plantsLoading,

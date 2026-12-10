@@ -105,11 +105,11 @@ const Plants = () => {
   const plants = unwrap(data);
   useRenderPerformance('getPlants', data);
   const assignedPlantIds = useMemo(() => {
-    const rolePlantIds = user?.role?.plant_ids ?? user?.role?.plants?.map((plant) => plant.id);
-    const userPlantIds = user?.assigned_plants?.map((plant) => (typeof plant === 'object' ? plant.id : plant));
-    const plantIds = rolePlantIds?.length ? rolePlantIds : userPlantIds ?? rolePlantIds ?? [];
+    const plantIds = user?.plant_ids ?? user?.assigned_plants?.map((plant) => (
+      typeof plant === 'object' ? plant.id : plant
+    )) ?? [];
     return [...new Set(plantIds.map(String))];
-  }, [user]);
+  }, [user?.plant_ids, user?.assigned_plants]);
 
   const filteredPlants = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();

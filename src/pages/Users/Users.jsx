@@ -6,6 +6,7 @@ import {
   useUpdateUserMutation,
   useDeleteUserMutation,
   useGetRolesQuery,
+  useGetPlantsQuery,
   useLazyGetEmployeesQuery,
   useLazyGetRolesQuery,
 } from '../../store/api';
@@ -25,7 +26,7 @@ import { useRenderPerformance } from '../../utils/performance';
 import { getApiErrorMessage } from '../../components/feedbackUtils';
 import useRefreshOnFocus from '../../hooks/useRefreshOnFocus';
 
-const EMPTY_FORM = { name: '', username: '', email: '', password: '', role_id: '', employee_id: '', selected_role: null, selected_employee: null, status: true };
+const EMPTY_FORM = { name: '', username: '', email: '', password: '', role_id: '', employee_id: '', plant_ids: [], selected_role: null, selected_employee: null, status: true };
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLE_BADGES = { admin: 'blue', manager: 'gold', supervisor: 'aqua', employee: 'gray' };
 
@@ -36,6 +37,7 @@ const FIELD_LABELS = {
   email: 'Email',
   password: 'Password',
   role_id: 'Role',
+  plant_ids: 'Plant assignment',
 };
 const getDefaultPassword = (name) => {
   const firstName = String(name ?? '').trim().split(/\s+/)[0];
@@ -45,26 +47,33 @@ const getEmployeeOptionValue = (employee) => employee.id;
 const getEmployeeOptionLabel = (employee) => `${employee.name ?? ''} · ${employee.employee_code || 'No employee ID'} · ${employee.designation?.name || 'No designation'}`;
 const getRoleOptionValue = (role) => role.id;
 const getRoleOptionLabel = (role) => role.name;
-const isSystemSuperAdminRole = (role) => role?.name?.toLowerCase().replace(/[\s_-]+/g, '') === 'superadmin';
-const withoutSystemSuperAdminRole = (response) => {
-  if (Array.isArray(response)) return response.filter((role) => !isSystemSuperAdminRole(role));
+const isSystemSuperAdminRole = (role) => role?.name?.toLowerCase().replace(/[^a-z0-9]/g, '') === 'superadmin';
+const isAdministratorRole = (role) => {
+  const roleName = role?.name?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return ['admin', 'administrator', 'superadmin'].includes(roleName)
+    || roleName?.endsWith('admin')
+    || roleName?.includes('administrator');
+};
+const isPlantHeadRole = (role) => role?.name?.toLowerCase().replace(/[^a-z0-9]/g, '') === 'planthead';
+const withoutRestrictedRoles = (response, isSuperAdmin) => {
+  const canAssign = (role) => !isSystemSuperAdminRole(role) && (isSuperAdmin || !isAdministratorRole(role));
+  if (Array.isArray(response)) return response.filter(canAssign);
   if (Array.isArray(response?.data)) {
-    return { ...response, data: response.data.filter((role) => !isSystemSuperAdminRole(role)) };
+    return { ...response, data: response.data.filter(canAssign) };
   }
   return response;
 };
-// Identify system superadmin by username only — never hardcode email as a credential check
-const isSystemSuperAdmin = (user) => String(user?.username ?? '').toLowerCase() === 'superadmin';
+const isSystemSuperAdmin = (user) => Boolean(user?.has_unrestricted_plant_access);
 
-const UserForm = memo(({ form, setForm, roles, errors }) => {
+const UserForm = memo(({ form, setForm, roles, plants, plantsLoading, errors, isSuperAdmin }) => {
   const [fetchEmployeeOptions] = useLazyGetEmployeesQuery();
   const [fetchRoleOptions] = useLazyGetRolesQuery();
   const loadEmployees = useCallback(({ search: query, page, perPage }) => (
     fetchEmployeeOptions({ search: query, page, per_page: perPage }).unwrap()
   ), [fetchEmployeeOptions]);
   const loadRoles = useCallback(async ({ search: query, page, perPage }) => (
-    withoutSystemSuperAdminRole(await fetchRoleOptions({ search: query, page, per_page: perPage }).unwrap())
-  ), [fetchRoleOptions]);
+    withoutRestrictedRoles(await fetchRoleOptions({ search: query, page, per_page: perPage }).unwrap(), isSuperAdmin)
+  ), [fetchRoleOptions, isSuperAdmin]);
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const handleEmployeeChange = (employeeId, employee) => {
     setForm((current) => ({
@@ -127,6 +136,33 @@ const UserForm = memo(({ form, setForm, roles, errors }) => {
         required
         error={errors.role_id}
       />
+      <div className="space-y-1">
+        <SearchableSelect
+          label="Assigned Plants"
+          value={form.plant_ids}
+          onChange={(plant_ids) => setForm((current) => ({
+            ...current,
+            plant_ids: isPlantHeadRole(current.selected_role) ? plant_ids.slice(-1) : plant_ids,
+          }))}
+          options={plants.map((plant) => ({
+            value: plant.id,
+            label: `${plant.plant_code ? `${plant.plant_code} · ` : ''}${plant.name}`,
+            searchText: `${plant.plant_code ?? ''} ${plant.name ?? ''} ${plant.address ?? ''}`,
+          }))}
+          placeholder={isSystemSuperAdminRole(form.selected_role) ? 'All plants' : 'Select one or more plants'}
+          multiSelect
+          isLoading={plantsLoading}
+          disabled={plantsLoading || isSystemSuperAdminRole(form.selected_role)}
+          error={errors.plant_ids}
+        />
+        <p className="text-xs text-(--color-text-muted)">
+          {isSystemSuperAdminRole(form.selected_role)
+            ? 'Super Admin accounts can access all plants.'
+            : isPlantHeadRole(form.selected_role)
+              ? 'A Plant Head can be assigned to exactly one plant.'
+              : 'This user can access only the selected plants.'}
+        </p>
+      </div>
       <div className="flex min-h-12 items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-(--color-text)">Account Status</p>
@@ -147,6 +183,7 @@ const Users = () => {
   const { canCreate, canEdit, canDelete, isSuperAdmin, isReadOnly } = usePermission('/users');
   const [fetchUsers, { isLoading, isFetching }] = useLazyGetUsersQuery({ refetchOnFocus: false });
   const { data: rolesData } = useGetRolesQuery({ per_page: 100 });
+  const { data: plantsData, isLoading: plantsLoading } = useGetPlantsQuery({ all: true, per_page: 100 });
   const [createUser, { isLoading: creating }] = useCreateUserMutation();
   const [updateUser, { isLoading: updating }] = useUpdateUserMutation();
   const [deleteUser] = useDeleteUserMutation();
@@ -163,9 +200,12 @@ const Users = () => {
   const searchTimeout = useRef(null);
   const users = useMemo(() => loadedUsers.filter((user) => !isSystemSuperAdmin(user)), [loadedUsers]);
   const roles = useMemo(
-    () => (rolesData?.data ?? rolesData ?? []).filter((role) => !isSystemSuperAdminRole(role)),
-    [rolesData],
+    () => (rolesData?.data ?? rolesData ?? []).filter((role) => (
+      !isSystemSuperAdminRole(role) && (isSuperAdmin || !isAdministratorRole(role))
+    )),
+    [isSuperAdmin, rolesData],
   );
+  const plants = useMemo(() => plantsData?.data ?? plantsData ?? [], [plantsData]);
   useRenderPerformance('getUsers', loadedUsers);
   useRenderPerformance('getRoles', rolesData);
   const [search, setSearch] = useState('');
@@ -290,6 +330,9 @@ const Users = () => {
         password: '',
         role_id: user.role?.id ?? user.role_id ?? '',
         employee_id: user.employee_id ?? user.employee?.id ?? '',
+        plant_ids: (user.plant_ids ?? user.assigned_plants?.map((plant) => (
+          typeof plant === 'object' ? plant.id : plant
+        )) ?? []).map(Number),
         selected_role: user.role ?? null,
         selected_employee: user.employee ?? null,
         status: Boolean(user.status),
@@ -307,13 +350,16 @@ const Users = () => {
   }, []);
 
   const handleSave = useCallback(async () => {
-    const { id, name, username, email, password, role_id, employee_id, status } = modal.form;
+    const { id, name, username, email, password, role_id, employee_id, plant_ids, selected_role, status } = modal.form;
     const nextErrors = {};
     if (!name.trim()) nextErrors.name = 'Name is required.';
     if (!username.trim()) nextErrors.username = 'Username is required.';
     if (email && !EMAIL_REGEX.test(email.trim())) nextErrors.email = 'Please enter a valid email address.';
     // if (!employee_id) nextErrors.employee_id = 'Employee is required.';
     if (!role_id) nextErrors.role_id = 'Role is required.';
+    if (isPlantHeadRole(selected_role) && plant_ids.length !== 1) {
+      nextErrors.plant_ids = 'A Plant Head must be assigned to exactly one plant.';
+    }
     if (!id && !password) nextErrors.password = 'Password is required for new users.';
     if (password && password.length < 8) nextErrors.password = 'Password must be at least 8 characters.';
     if (Object.keys(nextErrors).length) {
@@ -323,7 +369,15 @@ const Users = () => {
       return;
     }
 
-    const payload = { name: name.trim(), username: username.trim().toLowerCase(), email: email.trim().toLowerCase() || null, role_id, employee_id: employee_id || null, status };
+    const payload = {
+      name: name.trim(),
+      username: username.trim().toLowerCase(),
+      email: email.trim().toLowerCase() || null,
+      role_id,
+      employee_id: employee_id || null,
+      plant_ids: isSystemSuperAdminRole(selected_role) ? [] : plant_ids,
+      status,
+    };
     if (password) payload.password = password;
     try {
       if (id) {
@@ -525,7 +579,15 @@ const Users = () => {
       {/* </SectionCard> */}
 
       <RightModal isOpen={modal.open} onClose={closeModal} onSubmit={handleSave} title={modal.form.id ? `Edit — ${modal.form.name}` : 'Add User'} saving={creating || updating}>
-        <UserForm form={modal.form} setForm={updateForm} roles={roles} errors={errors} />
+        <UserForm
+          form={modal.form}
+          setForm={updateForm}
+          roles={roles}
+          plants={plants}
+          plantsLoading={plantsLoading}
+          errors={errors}
+          isSuperAdmin={isSuperAdmin}
+        />
       </RightModal>
 
       <ConfirmDelete

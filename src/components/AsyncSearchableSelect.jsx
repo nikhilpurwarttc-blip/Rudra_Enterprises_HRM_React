@@ -1,7 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { cn } from '../utils/cn';
+
+const EMPTY_OPTIONS = [];
+const getOptionId = (option) => option?.id;
+const getOptionName = (option) => option?.name ?? option?.label ?? '';
 
 const normalizePagedResponse = (payload) => {
   const collection = Array.isArray(payload)
@@ -51,9 +55,9 @@ const AsyncSearchableSelect = ({
   clearable = true,
   multiple = false,
   loadOptions,
-  selectedOptions = [],
-  getOptionValue = (option) => option?.id,
-  getOptionLabel = (option) => option?.name ?? option?.label ?? '',
+  selectedOptions = EMPTY_OPTIONS,
+  getOptionValue = getOptionId,
+  getOptionLabel = getOptionName,
   className = '',
   buttonClassName = '',
   emptyMessage = 'No results found',
@@ -76,10 +80,16 @@ const AsyncSearchableSelect = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [dropdownStyle, setDropdownStyle] = useState({});
+  const requestIdRef = useRef(0);
 
-  const selectedValues = multiple
-    ? Array.isArray(value) ? value : []
-    : value == null || value === '' ? [] : [value];
+  const selectedValues = useMemo(
+    () => (
+      multiple
+        ? Array.isArray(value) ? value : []
+        : value == null || value === '' ? [] : [value]
+    ),
+    [multiple, value],
+  );
 
   const derivedSelectedOptions = useMemo(() => {
     const available = [...options, ...selectedOptions];
@@ -118,21 +128,16 @@ const AsyncSearchableSelect = ({
     return () => clearTimeout(timer);
   }, [debounceMs, inputValue]);
 
-  const loadPage = async (nextPage = 1, replace = true) => {
+  const loadPage = useCallback(async (nextPage = 1, replace = true) => {
     if (!loadOptions || disabled) return;
-    if (debouncedSearch.length > 0 && debouncedSearch.length < minSearchLength) return;
 
     const requestSearch = debouncedSearch;
     const requestPage = nextPage;
+    const requestId = replace ? ++requestIdRef.current : requestIdRef.current;
+
+    if (requestSearch.length > 0 && requestSearch.length < minSearchLength) return;
 
     try {
-      if (replace) {
-        setLoading(true);
-        setErrorMessage('');
-      } else {
-        setLoadingMore(true);
-      }
-
       const response = await loadOptions({
         search: requestSearch,
         page: requestPage,
@@ -141,7 +146,7 @@ const AsyncSearchableSelect = ({
 
       const { items, hasMore: nextHasMore } = normalizePagedResponse(response);
 
-      if (requestSearch !== debouncedSearch || requestPage !== (replace ? 1 : page)) {
+      if (requestId !== requestIdRef.current) {
         return;
       }
 
@@ -153,21 +158,35 @@ const AsyncSearchableSelect = ({
       setHasMore(nextHasMore);
       setErrorMessage('');
     } catch {
-      setErrorMessage('Unable to load options');
+      if (requestId === requestIdRef.current) {
+        setErrorMessage('Unable to load options');
+      }
     } finally {
-      if (replace) setLoading(false);
-      else setLoadingMore(false);
+      if (requestId === requestIdRef.current) {
+        if (replace) setLoading(false);
+        else setLoadingMore(false);
+      }
     }
-  };
+  }, [debouncedSearch, disabled, getOptionValue, loadOptions, minSearchLength, perPage]);
 
   useEffect(() => {
-    if (!isOpen || !shouldFetchInitial) return;
-    setOptions([]);
-    setPage(1);
-    setHasMore(false);
-    setErrorMessage('');
-    loadPage(1, true);
-  }, [isOpen, debouncedSearch, shouldFetchInitial]);
+    if (!isOpen || !shouldFetchInitial) {
+      requestIdRef.current += 1;
+      return;
+    }
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        void loadPage(1, true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      requestIdRef.current += 1;
+    };
+  }, [isOpen, loadPage, shouldFetchInitial]);
 
   const updatePosition = () => {
     if (!triggerRef.current) return;
@@ -223,7 +242,24 @@ const AsyncSearchableSelect = ({
 
   const handleOpen = () => {
     if (disabled) return;
-    setIsOpen((current) => !current);
+
+    if (isOpen) {
+      requestIdRef.current += 1;
+      setLoading(false);
+      setLoadingMore(false);
+    } else {
+      setOptions([]);
+      setPage(1);
+      setHasMore(false);
+      setErrorMessage('');
+      setLoading(
+        shouldFetchInitial
+          && (debouncedSearch.length === 0 || debouncedSearch.length >= minSearchLength),
+      );
+      setLoadingMore(false);
+    }
+
+    setIsOpen(!isOpen);
   };
 
   const handleSelection = (option) => {
@@ -276,8 +312,17 @@ const AsyncSearchableSelect = ({
   const handleLoadMore = async () => {
     if (!hasMore || loadingMore || loading) return;
     const nextPage = page + 1;
-    setPage(nextPage);
+    setLoadingMore(true);
     await loadPage(nextPage, false);
+  };
+
+  const handleRetry = () => {
+    setOptions([]);
+    setPage(1);
+    setHasMore(false);
+    setErrorMessage('');
+    setLoading(true);
+    loadPage(1, true);
   };
 
   const renderOption = (option) => {
@@ -371,7 +416,22 @@ const AsyncSearchableSelect = ({
               <input
                 ref={searchRef}
                 value={inputValue}
-                onChange={(event) => setInputValue(event.target.value)}
+                onChange={(event) => {
+                  const nextValue = event.target.value;
+                  setInputValue(nextValue);
+                  if (isOpen) {
+                    requestIdRef.current += 1;
+                    setOptions([]);
+                    setPage(1);
+                    setHasMore(false);
+                    setErrorMessage('');
+                    setLoading(
+                      shouldFetchInitial
+                        && (nextValue.trim().length === 0 || nextValue.trim().length >= minSearchLength),
+                    );
+                    setLoadingMore(false);
+                  }
+                }}
                 onKeyDown={handleKeyDown}
                 type="text"
                 placeholder="Search..."
@@ -396,7 +456,7 @@ const AsyncSearchableSelect = ({
             ) : errorMessage ? (
               <div className="space-y-2 px-3 py-3">
                 <p className="text-sm text-(--color-danger)">Unable to load options</p>
-                <button type="button" onClick={() => loadPage(1, true)} className="rounded border border-(--color-border-strong) px-2 py-1 text-xs font-medium text-(--color-accent)">
+                <button type="button" onClick={handleRetry} className="rounded border border-(--color-border-strong) px-2 py-1 text-xs font-medium text-(--color-accent)">
                   Retry
                 </button>
               </div>
