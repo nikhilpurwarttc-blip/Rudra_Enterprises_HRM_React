@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, Printer, RefreshCw, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../../components/Button';
-import GlassCard from '../../components/GlassCard';
 import { Feedback, LoadingState } from '../../components/Feedback';
 import InputField from '../../components/InputField';
 import { useLazyGetEmployeesQuery } from '../../store/api';
@@ -23,16 +22,15 @@ const safeFilename = (value) => Array.from(String(value ?? 'employee'), (charact
   character.charCodeAt(0) < 32 || '<>:"/\\|?*'.includes(character) ? '-' : character,
 ).join('').trim() || 'employee';
 const loadAccessibleEmployees = async (fetchEmployees) => {
-  const employees = [];
-  let page = 1;
-  while (true) {
-    const response = await fetchEmployees({ page, per_page: 100 }, false).unwrap();
-    employees.push(...unwrap(response));
-    const lastPage = Math.max(1, Number(response?.meta?.last_page ?? page));
-    if (page >= lastPage) break;
-    page += 1;
-  }
-  return employees;
+  const firstResponse = await fetchEmployees({ page: 1, per_page: 100 }, false).unwrap();
+  const lastPage = Math.max(1, Number(firstResponse?.meta?.last_page ?? 1));
+  const remainingResponses = await Promise.all(
+    Array.from({ length: lastPage - 1 }, (_, index) => fetchEmployees(
+      { page: index + 2, per_page: 100 },
+      false,
+    ).unwrap()),
+  );
+  return [firstResponse, ...remainingResponses].flatMap(unwrap);
 };
 
 const EmployeeBarcodes = () => {
@@ -240,7 +238,11 @@ const EmployeeBarcodes = () => {
         )}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredEmployees.map((employee) => (
-            <article key={employee.id} className="flex min-w-0 flex-col items-center gap-3 rounded-lg border border-(--color-border) p-4">
+            <article
+              key={employee.id}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' }}
+              className="flex min-w-0 flex-col items-center gap-3 rounded-lg border border-(--color-border) p-4"
+            >
               <div className="flex w-full h-auto items-center justify-between gap-4">
                 <label className="flex w-full items-center justify-between gap-3 text-sm font-medium text-(--color-text)">
                   <span className="truncate">{employee.name}</span>

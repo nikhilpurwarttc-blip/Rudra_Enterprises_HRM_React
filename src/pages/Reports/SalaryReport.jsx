@@ -42,11 +42,12 @@ const getErrorMessage = (error) => (
   ?? 'The report could not be loaded. Please try again.'
 );
 
-const formatCurrency = (value) => new Intl.NumberFormat('en-IN', {
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
   maximumFractionDigits: 2,
-}).format(Number(value) || 0);
+});
+const formatCurrency = (value) => currencyFormatter.format(Number(value) || 0);
 
 const isValidYear = (value) => /^\d{4}$/.test(value) && Number(value) >= 2000;
 const isValidPayrollMonth = (value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -402,7 +403,7 @@ const SalaryReport = () => {
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-y-auto p-2 sm:p-3">
+    <div className="flex min-h-full min-w-0 flex-col gap-4 p-2 sm:p-3">
       {/* <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Reports</p>

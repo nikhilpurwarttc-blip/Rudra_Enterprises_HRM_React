@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { setCredentials, selectIsAuthenticated } from '../../store/authSlice';
@@ -29,6 +29,9 @@ const Login = () => {
   const [form, setForm] = useState({ username: '', password: '' });
   const [validationErrors, setValidationErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
+  const [isPreparingSignIn, setIsPreparingSignIn] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const isSubmitting = isLoading || isPreparingSignIn;
 
   useEffect(() => {
     if (isAuthenticated) navigate('/', { replace: true });
@@ -40,19 +43,41 @@ const Login = () => {
     const nextErrors = validateForm(form);
 
     setValidationErrors(nextErrors);
+    setRequestError('');
     if (Object.keys(nextErrors).length > 0) {
       toast('Please correct the highlighted fields.', 'error');
       return;
     }
 
+    setIsPreparingSignIn(true);
     try {
-      await fetch(CSRF_URL, { credentials: 'include' });
+      const csrfResponse = await fetch(CSRF_URL, { credentials: 'include' });
+      if (!csrfResponse.ok) {
+        throw new Error('Secure sign-in setup failed. Please try again.');
+      }
+
       const response = await login(form).unwrap();
-      dispatch(setCredentials({ user: response.user }));
-      navigate(location.state?.from || '/', { replace: true });
-    } catch {
-      // RTK Query exposes the Laravel response through `error` below.
-      toast('Sign in failed. Check your details and try again.', 'error');
+      const user = response?.user?.data ?? response?.user;
+      if (!user || typeof user !== 'object') {
+        throw new Error('Sign-in succeeded, but the server did not return an account.');
+      }
+      dispatch(setCredentials({ user }));
+      const returnPath = location.state?.from;
+      navigate(typeof returnPath === 'string' && returnPath.startsWith('/') && !returnPath.startsWith('//')
+        ? returnPath
+        : '/', { replace: true });
+    } catch (submitError) {
+      if (submitError?.status !== 422) {
+        setRequestError(
+          submitError?.data?.message
+          ?? (submitError?.status === 'FETCH_ERROR' || submitError instanceof TypeError
+            ? 'Unable to connect to the server. Check your connection and try again.'
+            : submitError?.message)
+          ?? 'Unable to sign in. Please try again.',
+        );
+      }
+    } finally {
+      setIsPreparingSignIn(false);
     }
   };
 
@@ -62,10 +87,14 @@ const Login = () => {
   };
 
   const apiValidationErrors = error?.status === 422 ? error.data?.errors || {} : {};
-  const fieldError = (field) => validationErrors[field] || apiValidationErrors[field]?.[0];
-  const generalError = error && error.status !== 422
-    ? error.data?.message || (error.status === 'FETCH_ERROR' ? 'Unable to connect to the server.' : 'Unable to sign in.')
-    : null;
+  const fieldError = (field) => {
+    const apiError = apiValidationErrors[field];
+    return validationErrors[field] || (Array.isArray(apiError) ? apiError[0] : apiError);
+  };
+  const generalError = requestError
+    || (error && (error.status !== 422 || Object.keys(apiValidationErrors).length === 0)
+      ? error.data?.message || (error.status === 'FETCH_ERROR' ? 'Unable to connect to the server.' : 'Unable to sign in.')
+      : null);
 
   return (
     <main className="app-surface flex min-h-screen items-center justify-center px-4 py-8">
@@ -94,6 +123,7 @@ const Login = () => {
               onChange={(event) => {
                 setForm({ ...form, username: event.target.value });
                 setValidationErrors((current) => ({ ...current, username: undefined }));
+                setRequestError('');
                 resetLogin();
               }}
               onBlur={(event) => validateField('username', event.target.value)}
@@ -120,6 +150,7 @@ const Login = () => {
               onChange={(event) => {
                 setForm({ ...form, password: event.target.value });
                 setValidationErrors((current) => ({ ...current, password: undefined }));
+                setRequestError('');
                 resetLogin();
               }}
               onBlur={(event) => validateField('password', event.target.value)}
@@ -128,8 +159,9 @@ const Login = () => {
             />
           </div>
           {generalError && <p role="alert" className="mt-4 text-sm text-[var(--color-danger)]">{generalError}</p>}
-          <Button type="submit" disabled={isLoading} className="mt-6 w-full">
-            {isLoading ? 'Signing in...' : 'Sign in'}
+          <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="mt-6 w-full">
+            {isSubmitting && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
+            {isSubmitting ? 'Signing in...' : 'Sign in'}
           </Button>
         </GlassCard>
       </div>

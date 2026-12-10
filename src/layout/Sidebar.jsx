@@ -22,9 +22,6 @@ import {
   ChevronDown,
   LogOut,
 } from "lucide-react";
-import { useLogoutMutation } from "../store/api";
-import { useDispatch } from "react-redux";
-import { clearCredentials } from "../store/authSlice";
 
 const MENU = [
   {
@@ -255,9 +252,7 @@ const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
   // const { can, isSuperAdmin } = usePermission();
   const { can } = usePermission();
-    const dispatch = useDispatch();
-    const navigate = useNavigate();
-  const [logout, { isLoading }] = useLogoutMutation();
+  const navigate = useNavigate();
 
   const canSeeRoute = useCallback((to) => {
     // if (isSuperAdmin) return true;
@@ -284,11 +279,7 @@ const Sidebar = () => {
     return [{ ...item, submenu: visibleSub }];
   });
 
-    const handleLogout = async () => {
-      try { await logout().unwrap(); } catch { /* ignore */ }
-      dispatch(clearCredentials());
-      navigate("/login", { replace: true });
-    };
+  const handleLogout = () => navigate('/logout');
 
   return (
     <div
@@ -332,13 +323,14 @@ const Sidebar = () => {
 
       {/* Bottom Section */}
       <button
-          onClick={handleLogout}
-          disabled={isLoading}
-          title="Sign out"
-          className={`flex items-center ${isOpen ? "gap-3 px-4" : "justify-center"} py-4  text-sm transition-colors text-[var(--color-danger)] hover:bg-[var(--color-accent-soft)]`}
-        >
-          <LogOut size={17} /> {isOpen && <span>Sign out</span>}
-        </button>
+        type="button"
+        onClick={handleLogout}
+        title="Sign out"
+        aria-label="Sign out"
+        className={`flex items-center ${isOpen ? "gap-3 px-4" : "justify-center"} py-4 text-sm transition-colors text-[var(--color-danger)] hover:bg-[var(--color-accent-soft)]`}
+      >
+        <LogOut size={17} /> {isOpen && <span>Sign out</span>}
+      </button>
     </div>
   );
 }

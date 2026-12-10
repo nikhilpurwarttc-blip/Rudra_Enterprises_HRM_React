@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu, LogOut, Search, X, ChevronLeft, ChevronRight, Bell } from "lucide-react";
-import { useSelector, useDispatch } from "react-redux";
-import { selectUser, selectRole, clearCredentials } from "../store/authSlice";
+import { useSelector } from "react-redux";
+import { selectUser, selectRole } from "../store/authSlice";
 import {
   useGetAttendanceRosterQuery,
   useGetDashboardQuery,
   useGetPlantShutdownsQuery,
-  useLogoutMutation,
 } from "../store/api";
 import { useNavigate } from "react-router-dom";
 import ThemeToggle from "../components/ThemeToggle";
@@ -24,9 +23,7 @@ const Header = ({ onToggleSidebar }) => {
   const user = useSelector(selectUser);
   const role = useSelector(selectRole);
   const { can } = usePermission();
-  const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [logout, { isLoading }] = useLogoutMutation();
   const today = getLocalDate();
   const canViewAttendance = can("attendance", "view");
   const canViewShutdowns = can("plants", "view") || can("plant-shutdowns", "view");
@@ -68,10 +65,9 @@ const Header = ({ onToggleSidebar }) => {
     can,
   });
 
-  const handleLogout = async () => {
-    try { await logout().unwrap(); } catch { /* ignore */ }
-    dispatch(clearCredentials());
-    navigate("/login", { replace: true });
+  const handleLogout = () => {
+    setIsProfileOpen(false);
+    navigate('/logout');
   };
 
   const handleNavigate = useCallback((path) => {
@@ -246,10 +242,11 @@ const Header = ({ onToggleSidebar }) => {
 
         {/* logout button */}
         <button
+          type="button"
           onClick={handleLogout}
-          disabled={isLoading}
           className="p-2 rounded-md text-[var(--color-danger)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
           title="Sign out"
+          aria-label="Sign out"
         >
           <LogOut size={15} />
         </button>

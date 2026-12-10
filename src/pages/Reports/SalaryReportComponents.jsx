@@ -32,17 +32,16 @@ const REPORT_TABS = [
   { id: 'statutory', label: 'Deductions & contributions', icon: ShieldCheck },
 ];
 
-const formatCurrency = (value) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
-
-const formatNumber = (value) =>
-  new Intl.NumberFormat('en-IN', {
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 2,
+});
+const numberFormatter = new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 2,
+});
+const formatCurrency = (value) => currencyFormatter.format(Number(value) || 0);
+const formatNumber = (value) => numberFormatter.format(Number(value) || 0);
 
 const sumValues = (rows, getValue) =>
   rows.reduce((total, row) => total + (Number(getValue(row)) || 0), 0);

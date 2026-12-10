@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Download, Filter, LoaderCircle, MoreVertical, Pencil, Plus, Printer, RefreshCw, Search, UserRound, IdCard, WalletCards, Trash2 } from 'lucide-react';
 import { useSelector } from 'react-redux';
@@ -86,8 +86,171 @@ const matchesEmployeeFilters = (employee, filters) => {
     && matchesFilterValue(filters.workflow_status, getEmployeeWorkflowStatus(employee))
     && (!filters.department || filters.department === departmentId)
     && (!filters.designation || filters.designation === designationId)
-    && (!filters.shift || filters.shift === shiftId);
+    && matchesFilterValue(filters.shift, shiftId);
 };
+
+const EMPLOYEE_ROW_HEIGHT = 112;
+const EMPLOYEE_LIST_OVERSCAN = 6;
+
+const EmployeeListSkeleton = () => (
+  <div role="status" aria-label="Loading employees" className="space-y-2">
+    <span className="sr-only">Loading employees...</span>
+    {Array.from({ length: 6 }, (_, index) => (
+      <div
+        key={index}
+        aria-hidden="true"
+        className="flex h-[104px] items-center gap-3 rounded-2xl border border-(--color-border)/50 bg-(--color-bg-elevated)/80 px-3.5 py-3"
+      >
+        <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-(--color-border)/60" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="h-3.5 w-2/3 animate-pulse rounded bg-(--color-border)/60" />
+          <div className="h-3 w-1/2 animate-pulse rounded bg-(--color-border)/50" />
+          <div className="h-3 w-1/3 animate-pulse rounded bg-(--color-border)/50" />
+        </div>
+        <div className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-(--color-border)/60" />
+      </div>
+    ))}
+  </div>
+);
+
+const EmployeeListItem = memo(({ employee, isSelected, onOpen, onMenuToggle }) => (
+  <div
+    role="button"
+    tabIndex={0}
+    onClick={() => onOpen(employee)}
+    onKeyDown={(event) => event.key === 'Enter' && onOpen(employee)}
+    onContextMenu={(event) => onMenuToggle(event, employee, true)}
+    className={`flex h-[104px] w-full items-center gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 text-left transition-all duration-200 ${
+      isSelected
+        ? 'border-(--color-accent)/80 bg-(--color-accent-soft) shadow-[0_8px_20px_-4px_var(--color-accent-shadow,rgba(0,0,0,0.12)),0_2px_6px_-1px_rgba(0,0,0,0.06)] ring-2 ring-(--color-accent)/30'
+        : 'border-(--color-border)/50 bg-(--color-bg-elevated)/80 shadow-[0_4px_12px_-2px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.02)] hover:border-(--color-accent)/40 hover:bg-(--color-bg-elevated) hover:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]'
+    } focus-within:border-(--color-accent) focus-within:bg-(--color-accent-soft)`}
+  >
+    <EmployeeAvatar employee={employee} className="h-11 w-11 shrink-0 border border-(--color-border)/40 text-sm shadow-sm" />
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-semibold capitalize text-(--color-text)">{employee.name}</span>
+      <span className="mt-0.5 block truncate text-xs text-(--color-text-muted)">{employee.employee_code} · {employee.plant?.name}</span>
+      <span className="mt-1 block truncate text-xs font-medium text-(--color-accent)">{employee.department?.name ?? employee.designation?.name}</span>
+      {employee.approval_status_label && employee.approval_status !== 1 && (
+        <span className={`mt-1 block truncate text-xs font-medium ${employee.approval_status === 2 ? 'text-red-600' : 'text-amber-700 dark:text-amber-300'}`}>
+          {employee.approval_status_label}
+          {employee.approval_status === 2 && employee.rejection_reason ? ` · ${employee.rejection_reason}` : ''}
+        </span>
+      )}
+    </span>
+    <span className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-sm ${employee.status ? 'bg-emerald-500 shadow-emerald-500/30 ring-2 ring-emerald-500/20' : 'bg-red-400'}`} />
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        data-employee-menu-trigger
+        aria-label={`Actions for ${employee.name}`}
+        onClick={(event) => onMenuToggle(event, employee, false)}
+        className="rounded-lg p-1.5 text-(--color-text-muted) transition-colors hover:bg-(--color-border)/60 hover:text-(--color-text)"
+      >
+        <MoreVertical size={17} />
+      </button>
+    </div>
+  </div>
+));
+
+const EmployeeList = memo(({
+  employees,
+  isLoading,
+  hasLoadError,
+  isSearchPending,
+  selectedEmployeeId,
+  onOpenEmployee,
+  onMenuToggle,
+}) => {
+  const listRef = useRef(null);
+  const [viewport, setViewport] = useState({ scrollTop: 0, height: 0 });
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return undefined;
+    const updateViewport = () => {
+      setViewport((current) => {
+        const next = { scrollTop: list.scrollTop, height: list.clientHeight };
+        return current.scrollTop === next.scrollTop && current.height === next.height
+          ? current
+          : next;
+      });
+    };
+    updateViewport();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateViewport);
+      return () => window.removeEventListener('resize', updateViewport);
+    }
+    const observer = new ResizeObserver(updateViewport);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
+  const isInitialLoading = isLoading && employees.length === 0 && !hasLoadError;
+  const firstIndex = Math.max(
+    0,
+    Math.floor(viewport.scrollTop / EMPLOYEE_ROW_HEIGHT) - EMPLOYEE_LIST_OVERSCAN,
+  );
+  const lastIndex = Math.min(
+    employees.length,
+    Math.ceil((viewport.scrollTop + viewport.height) / EMPLOYEE_ROW_HEIGHT)
+      + EMPLOYEE_LIST_OVERSCAN,
+  );
+  const visibleEmployees = employees.slice(firstIndex, lastIndex);
+
+  return (
+    <div
+      ref={listRef}
+      aria-busy={isInitialLoading}
+      className="min-h-0 flex-1 overflow-y-auto p-3"
+      onScroll={(event) => {
+        const { scrollTop, clientHeight } = event.currentTarget;
+        setViewport((current) => (
+          current.scrollTop === scrollTop && current.height === clientHeight
+            ? current
+            : { scrollTop, height: clientHeight }
+        ));
+      }}
+    >
+      {isInitialLoading && <EmployeeListSkeleton />}
+      {hasLoadError && employees.length === 0 && <Feedback type="error" title="Unable to load employees" message="Please refresh the page and try again." />}
+      {!isInitialLoading && !hasLoadError && !isSearchPending && employees.length === 0 && (
+        <p className="py-10 text-center text-sm text-(--color-text-muted)">No employees found.</p>
+      )}
+      {!isInitialLoading && employees.length > 0 && (
+        <div role="list" aria-label="Employees" style={{ height: employees.length * EMPLOYEE_ROW_HEIGHT, position: 'relative' }}>
+          {visibleEmployees.map((employee, offset) => {
+            const index = firstIndex + offset;
+            return (
+              <div
+                key={employee.id}
+                role="listitem"
+                aria-posinset={index + 1}
+                aria-setsize={employees.length}
+                style={{
+                  height: EMPLOYEE_ROW_HEIGHT,
+                  left: 0,
+                  position: 'absolute',
+                  right: 0,
+                  top: index * EMPLOYEE_ROW_HEIGHT,
+                }}
+              >
+                <EmployeeListItem
+                  employee={employee}
+                  isSelected={String(selectedEmployeeId) === String(employee.id)}
+                  onOpen={onOpenEmployee}
+                  onMenuToggle={onMenuToggle}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {hasLoadError && employees.length > 0 && <p className="py-3 text-center text-xs text-(--color-text-muted)">Unable to load more employees.</p>}
+    </div>
+  );
+});
+
 const Employees = () => {
   const toast = useToast();
   const navigate = useNavigate();
@@ -144,12 +307,23 @@ const Employees = () => {
   const [relievingDate, setRelievingDate] = useState('');
   const menuRef = useRef(null);
   const activeTriggerRef = useRef(null);
+  const menuEmployeeIdRef = useRef(menuEmployeeId);
   const pageMenuRef = useRef(null);
   const filterTriggerRef = useRef(null);
   const [savingStatusIds, setSavingStatusIds] = useState({});
   const [errors, setErrors] = useState({});
   const [hasLoadError, setHasLoadError] = useState(false);
   const [backgroundRefreshing, setBackgroundRefreshing] = useState(false);
+
+  const closeMenu = useCallback(() => {
+    setMenuEmployeeId(null);
+    setMenuPosition(null);
+    activeTriggerRef.current = null;
+  }, []);
+
+  useLayoutEffect(() => {
+    menuEmployeeIdRef.current = menuEmployeeId;
+  }, [menuEmployeeId]);
 
   const plants       = unwrap(plantsData).length      ? unwrap(plantsData)      : unwrap(attendanceFilters?.plants);
   const departments  = unwrap(departmentsData).length  ? unwrap(departmentsData)  : unwrap(attendanceFilters?.departments);
@@ -264,7 +438,23 @@ const Employees = () => {
           if (!silent) setHasLoadError(false);
 
           if (currentPage >= lastPage) break;
-          page = currentPage + 1;
+          const laterPages = Array.from(
+            { length: lastPage - currentPage },
+            (_, index) => currentPage + index + 1,
+          );
+          const laterResponses = await Promise.all(laterPages.map((nextPage) => fetchEmployees(
+            { page: nextPage, per_page: 100, search: query, plant_id: plantId },
+            preferCache,
+          ).unwrap()));
+          if (version !== requestVersion.current) break;
+
+          laterResponses.forEach((laterResponse) => {
+            const laterEmployees = unwrap(laterResponse);
+            if (silent) refreshedEmployees.push(...laterEmployees);
+            else mergeEmployees(laterEmployees, false, isUnfiltered);
+            if (!silent) setHasLoadError(false);
+          });
+          break;
         }
         if (version !== requestVersion.current) break;
       }
@@ -295,6 +485,7 @@ const Employees = () => {
     const query = value.trim();
     const version = ++requestVersion.current;
     loadingEmployees.current = false;
+    closeMenu();
     setSearch(value);
     setHasLoadError(false);
     setBackgroundRefreshing(false);
@@ -321,6 +512,7 @@ const Employees = () => {
     const query = search.trim();
     const version = ++requestVersion.current;
     loadingEmployees.current = false;
+    closeMenu();
     window.clearTimeout(searchTimeout.current);
     setEmployeeFilters(nextFilters);
     setHasLoadError(false);
@@ -339,6 +531,7 @@ const Employees = () => {
     const query = search.trim();
     const version = ++requestVersion.current;
     loadingEmployees.current = false;
+    if (!silent) closeMenu();
     window.clearTimeout(searchTimeout.current);
     if (!silent) setDebouncedSearch(query);
     if (!silent) setBackgroundRefreshing(false);
@@ -348,7 +541,7 @@ const Employees = () => {
       .finally(() => {
         if (silent && version === requestVersion.current) setBackgroundRefreshing(false);
       });
-  }, [loadEmployeePages, plantFilter, search]);
+  }, [closeMenu, loadEmployeePages, plantFilter, search]);
   useRefreshOnFocus(handleRefreshEmployees);
 
   const isSearchPending = debouncedSearch !== search.trim();
@@ -357,24 +550,18 @@ const Employees = () => {
     (employee) => String(employee.id) === String(menuEmployeeId),
   );
 
-  const openEmployeeView = (employee, view = 'profile') => {
+  // Robust menu closing & positioning
+  const openEmployeeView = useCallback((employee, view = 'profile') => {
     closeMenu();
     navigate(view === 'profile' ? `/employees/${employee.id}` : `/employees/${employee.id}/${view}`);
-  };
+  }, [closeMenu, navigate]);
 
-  // Robust menu closing & positioning
-  const closeMenu = useCallback(() => {
-    setMenuEmployeeId(null);
-    setMenuPosition(null);
-    activeTriggerRef.current = null;
-  }, []);
-
-  const handleMenuToggle = (event, employee, isContextMenu = false) => {
+  const handleMenuToggle = useCallback((event, employee, isContextMenu = false) => {
     event.stopPropagation();
     if (isContextMenu) event.preventDefault();
     setPageMenuPosition(null);
 
-    if (!isContextMenu && String(menuEmployeeId) === String(employee.id)) {
+    if (!isContextMenu && String(menuEmployeeIdRef.current) === String(employee.id)) {
       closeMenu();
       return;
     }
@@ -393,7 +580,7 @@ const Employees = () => {
     }
 
     setMenuEmployeeId(String(employee.id));
-  };
+  }, [closeMenu]);
 
   useLayoutEffect(() => {
     if (!menuPosition || !menuRef.current) return undefined;
@@ -434,10 +621,6 @@ const Employees = () => {
       document.removeEventListener('scroll', closeOnScroll, true);
     };
   }, [menuEmployeeId, menuPosition, closeMenu]);
-
-  useEffect(() => {
-    if (menuEmployeeId !== null && !menuEmployee) closeMenu();
-  }, [closeMenu, menuEmployee, menuEmployeeId]);
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
@@ -889,58 +1072,15 @@ const Employees = () => {
           </div>
         </div>
 
-        {/* main 3D List */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2">
-          {hasLoadError && employeesData.length === 0 && <Feedback type="error" title="Unable to load employees" message="Please refresh the page and try again." />}
-          {!isSearchPending && !isLoading && !isFetching && !hasLoadError && employeesData.length === 0 && <p className="py-10 text-center text-sm text-(--color-text-muted)">No employees found.</p>}
-          {displayEmployeesData.map((employee) => {
-            const isSelected = String(id) === String(employee.id);
-
-            return (
-              <div
-                key={employee.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openEmployeeView(employee)}
-                onKeyDown={(event) => event.key === 'Enter' && openEmployeeView(employee)}
-                onContextMenu={(event) => handleMenuToggle(event, employee, true)}
-                className={`group relative my-2 flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all duration-300 ${
-                  isSelected
-                    ? 'border-(--color-accent)/80 bg-(--color-accent-soft) shadow-[0_8px_20px_-4px_var(--color-accent-shadow,rgba(0,0,0,0.12)),0_2px_6px_-1px_rgba(0,0,0,0.06)] ring-2 ring-(--color-accent)/30 translate-y-[-1px]'
-                    : 'border-(--color-border)/50 bg-(--color-bg-elevated)/80 shadow-[0_4px_12px_-2px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.02)] hover:border-(--color-accent)/40 hover:bg-(--color-bg-elevated) hover:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)] hover:translate-y-[-2px]'
-                } focus-within:border-(--color-accent) focus-within:bg-(--color-accent-soft)`}
-              >
-                <EmployeeAvatar employee={employee} className="h-11 w-11 text-sm shrink-0 shadow-sm border border-(--color-border)/40" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate capitalize text-sm font-semibold text-(--color-text)">{employee.name}</span>
-                  <span className="mt-0.5 block truncate text-xs text-(--color-text-muted)">{employee.employee_code} · {employee.plant?.name}</span>
-                  <span className="mt-1 block truncate text-xs font-medium text-(--color-accent)">{employee.department?.name ?? employee.designation?.name}</span>
-                  {employee.approval_status_label && employee.approval_status !== 1 && (
-                    <span className={`mt-1 block truncate text-xs font-medium ${employee.approval_status === 2 ? 'text-red-600' : 'text-amber-700 dark:text-amber-300'}`}>
-                      {employee.approval_status_label}
-                      {employee.approval_status === 2 && employee.rejection_reason ? ` · ${employee.rejection_reason}` : ''}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-sm ${employee.status ? 'bg-emerald-500 shadow-emerald-500/30 ring-2 ring-emerald-500/20' : 'bg-red-400'}`}
-                />
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    data-employee-menu-trigger
-                    aria-label={`Actions for ${employee.name}`}
-                    onClick={(event) => handleMenuToggle(event, employee, false)}
-                    className="rounded-lg p-1.5 text-(--color-text-muted) transition-colors hover:bg-(--color-border)/60 hover:text-(--color-text)"
-                  >
-                    <MoreVertical size={17} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {hasLoadError && employeesData.length > 0 && <p className="py-3 text-center text-xs text-(--color-text-muted)">Unable to load more employees.</p>}
-        </div>
+        <EmployeeList
+          employees={displayEmployeesData}
+          isLoading={isEmployeeLoading}
+          hasLoadError={hasLoadError}
+          isSearchPending={isSearchPending}
+          selectedEmployeeId={id}
+          onOpenEmployee={openEmployeeView}
+          onMenuToggle={handleMenuToggle}
+        />
       </aside>
 
       <main className="min-w-0 flex-1 overflow-hidden bg-(--color-bg)">

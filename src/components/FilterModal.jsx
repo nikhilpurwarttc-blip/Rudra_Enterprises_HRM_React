@@ -152,22 +152,24 @@ const FilterModal = ({
           if (!isOpen) setDraft(values);
           setIsOpen(!isOpen);
         }}
-        className="group relative  flex items-center justify-center p-2.5 gap-2  rounded-full transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+        className="group relative flex items-center justify-center gap-2 rounded-full p-2.5 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
         title={buttonLabel}
       >
         <Filter size={16} className="transition-transform duration-300 group-hover:rotate-12" />
         <span className="sr-only">{buttonLabel}</span>
-        {activeCount > 0 && (
-          <span
-            onClick={handleClearAll}
-            title="Clear all filters"
-            className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-(--color-bg-elevated) bg-(--color-accent) px-1 text-[10px] font-extrabold leading-none text-white shadow-sm transition-transform hover:scale-110 active:scale-90 animate-in zoom-in-50 duration-150 cursor-pointer group/badge"
-          >
-            <span className="group-hover/badge:hidden">{activeCount}</span>
-            <X size={12} className="hidden group/badge:hover:inline-block stroke-[3]" />
-          </span>
-        )}
       </Button>
+      {activeCount > 0 && (
+        <button
+          type="button"
+          onClick={handleClearAll}
+          aria-label="Clear all filters"
+          title="Clear all filters"
+          className="group/badge absolute -right-1.5 -top-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-(--color-bg-elevated) bg-(--color-accent) font-extrabold leading-none text-white shadow-sm transition-transform hover:scale-110 active:scale-90 animate-in zoom-in-50 duration-150"
+        >
+          <span className="group-hover/badge:hidden group-focus-visible/badge:hidden text-[11px] mt-[2px]">{activeCount}</span>
+          <X size={10} className="hidden group-hover/badge:inline-block group-focus-visible/badge:inline-block stroke-[3]" />
+        </button>
+      )}
 
       {isOpen && (
         <section

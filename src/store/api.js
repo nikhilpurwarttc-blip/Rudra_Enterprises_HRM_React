@@ -70,6 +70,9 @@ const buildSearchQuery = (resource, value) => {
 
 const timedBaseQuery = async (args, api, extraOptions) => {
   const result = await rawBaseQuery(args, api, extraOptions);
+  if (result.error?.status === 401 && api.endpoint !== 'login') {
+    api.dispatch(clearCredentials());
+  }
 
   if (import.meta.env.DEV) {
     const request = typeof args === 'string' ? { url: args, method: 'GET' } : args;
@@ -118,13 +121,6 @@ export const api = createApi({
     getUser: builder.query({
       query: () => '/user',
       providesTags: ['User'],
-      async onQueryStarted(_, { dispatch, queryFulfilled }) {
-        try {
-          await queryFulfilled;
-        } catch (error) {
-          if (error?.error?.status === 401) dispatch(clearCredentials());
-        }
-      },
     }),
     getDashboard: builder.query({
       query: (params = {}) => {

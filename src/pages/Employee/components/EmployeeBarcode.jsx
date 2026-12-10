@@ -11,24 +11,53 @@ const EmployeeBarcode = ({
   showMetadata = true,
 }) => {
   const barcodeRef = useRef(null);
+  const placeholderRef = useRef(null);
   const code = String(employeeCode ?? '').trim();
 
   useEffect(() => {
     if (!barcodeRef.current || !code) return;
 
-    renderEmployeeBarcode(barcodeRef.current, code, { width, height, margin });
+    const svg = barcodeRef.current;
+    const render = () => {
+      renderEmployeeBarcode(svg, code, { width, height, margin });
+      svg.style.visibility = 'visible';
+      if (placeholderRef.current) placeholderRef.current.hidden = true;
+    };
+
+    svg.replaceChildren();
+    svg.style.visibility = 'hidden';
+    if (placeholderRef.current) placeholderRef.current.hidden = false;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      render();
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      render();
+    }, { rootMargin: '300px' });
+    observer.observe(svg);
+    return () => observer.disconnect();
   }, [code, width, height, margin]);
 
   if (!code) return null;
 
   return (
-    <figure className={`w-fit max-w-full rounded-lg border border-(--color-border) bg-white p-1 text-center ${className}`}>
+    <figure className={`relative flex min-h-[58px] min-w-[120px] max-w-full flex-col items-center justify-center rounded-lg border border-(--color-border) bg-white p-1 text-center ${className}`}>
       {/* {showMetadata && <figcaption className="mb-2 text-xs font-medium text-gray-600">Employee barcode</figcaption>} */}
+      <span
+        ref={placeholderRef}
+        aria-hidden="true"
+        className="h-10 w-28 animate-pulse rounded bg-gray-200"
+      />
       <svg
         ref={barcodeRef}
         role="img"
         aria-label={`Barcode for ${employeeName}: ${code}`}
-        className="mx-auto h-auto max-w-full"
+        className="absolute mx-auto h-auto max-w-full"
+        style={{ visibility: 'hidden' }}
       />
       {showMetadata && (
         <>

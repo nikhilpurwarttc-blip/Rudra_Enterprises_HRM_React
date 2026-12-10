@@ -639,8 +639,8 @@ const Marking = () => {
             <button
               type="button"
               onClick={() => recordPunch(employee, 'in')}
-              disabled={!employee.department_id || !employee.designation_id || !employee.shift_id}
-              title={!employee.department_id || !employee.designation_id || !employee.shift_id ? 'Assign department, designation, and shift before punching in.' : 'Punch In'}
+              disabled={!employee.designation_id || !employee.shift_id}
+              title={!employee.designation_id || !employee.shift_id ? 'Assign designation, and shift before punching in.' : 'Punch In'}
               aria-label={`Punch in ${employee.name}`}
               className="inline-flex min-h-9 items-center gap-2 rounded-md bg-emerald-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -653,7 +653,7 @@ const Marking = () => {
   ], [busyEmployeeActions, canApproveAttendance, canRejectAttendance, departmentMap, handleApproveAttendance, hasPendingShutdown, plantMap, recordPunch, shiftMap, undoShutdownPresence]);
 
   return (
-    <div className="flex h-full flex-col gap-4 p-4 sm:p-6 overflow-y-auto">
+    <div className="flex min-h-full flex-col gap-4 p-4 sm:p-6">
       {/* ── Page header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="w-full sm:w-auto sm:min-w-52 sm:max-w-80 flex-1">

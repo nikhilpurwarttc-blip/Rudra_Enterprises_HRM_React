@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useMemo, useTransition } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useTransition } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { clearCredentials, selectIsAuthenticated, selectUser, setUser } from './store/authSlice';
@@ -8,7 +8,9 @@ import MainLayout from './layout/MainLayout';
 import usePermission from './hooks/usePermission';
 import { ROUTES, getRouteConfig } from './constants/routes';
 import AccessDenied from './components/AccessDenied';
-import { LoadingState } from './components/Feedback';
+import Button from './components/Button';
+import { Feedback, LoadingState } from './components/Feedback';
+import { useToast } from './contexts/ToastContext';
 
 // ── Lazy page imports ─────────────────────────────────────────────────────────
 const Dashboard         = lazy(() => import('./pages/Dashboard/Dashboard'));
@@ -41,8 +43,9 @@ const AuthGuard = ({ children }) => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const cachedUser     = useSelector(selectUser);
   const location       = useLocation();
+  const navigate       = useNavigate();
 
-  const { data: user, isLoading } = useGetUserQuery(undefined, {
+  const { data: user, isLoading, isError, error, isFetching, refetch } = useGetUserQuery(undefined, {
     skip: !isAuthenticated,
     refetchOnMountOrArgChange: true,
   });
@@ -51,9 +54,37 @@ const AuthGuard = ({ children }) => {
     if (user) dispatch(setUser(user));
   }, [dispatch, user]);
 
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === 'hrm_session' && event.newValue !== '1') {
+        dispatch(clearCredentials());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [dispatch]);
+
   if (!isAuthenticated)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (isLoading && !cachedUser) return <Loading />;
+  if (isError) {
+    return (
+      <Feedback
+        title="Unable to verify your session"
+        message={error?.data?.message ?? error?.error ?? 'Check your connection and try again.'}
+        action={(
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button type="button" onClick={() => refetch()} disabled={isFetching}>
+              {isFetching ? 'Checking...' : 'Retry'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => navigate('/logout')}>
+              Sign out
+            </Button>
+          </div>
+        )}
+      />
+    );
+  }
   return children;
 };
 
@@ -86,16 +117,45 @@ const HomeRoute = () => {
 const Logout = () => {
   const dispatch  = useDispatch();
   const navigate  = useNavigate();
+  const toast = useToast();
   const [logout]  = useLogoutMutation();
+  const started = useRef(false);
 
   useEffect(() => {
-    logout().finally(() => {
-      dispatch(clearCredentials());
-      navigate('/login', { replace: true });
-    });
-  }, [dispatch, logout, navigate]);
+    if (started.current) return undefined;
+    started.current = true;
 
-  return <Loading />;
+    let timeoutId;
+    let didTimeout = false;
+    const request = logout();
+    const timeout = new Promise((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        didTimeout = true;
+        reject(new Error('The server did not confirm sign out in time.'));
+      }, 10000);
+    });
+
+    Promise.race([request.unwrap(), timeout])
+      .catch((logoutError) => {
+        if (logoutError?.status === 401) return;
+        toast(
+          didTimeout
+            ? 'You were signed out on this device, but the server did not confirm sign out.'
+            : 'You were signed out on this device, but the server could not confirm sign out.',
+          'warning',
+        );
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (didTimeout) request.abort();
+        dispatch(clearCredentials());
+        navigate('/login', { replace: true });
+      });
+
+    return undefined;
+  }, [dispatch, logout, navigate, toast]);
+
+  return <LoadingState message="Signing out..." className="min-h-[60vh]" />;
 };
 
 // ── ProtectedRoutes ───────────────────────────────────────────────────────────
